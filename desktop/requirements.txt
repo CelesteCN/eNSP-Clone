@@ -4,7 +4,7 @@ packaging==26.4
 pefile==2024.8.26
 pillow==13.0.0
 pyinstaller==6.22.3
-pyinstaller-hooks-contrib==2026.10
+pyinstaller-hooks-contrib==2026.11
 pyte==0.8.2
 pywin32-ctypes==0.2.3
 setuptools==84.2.1
