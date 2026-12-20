@@ -60,7 +60,7 @@ class AppPathsTests(unittest.TestCase):
 
     def test_frozen_layout_resolves_sibling_state(self):
         with tempfile.TemporaryDirectory() as td:
-            root = Path(td) / "eNSP-Clone"
+            root = (Path(td) / "eNSP-Clone").resolve()
             (root / "app").mkdir(parents=True)
             (root / "wsl").mkdir(parents=True)
             exe = root / "app" / "eNSP-Clone.exe"
@@ -77,7 +77,9 @@ class AppPathsTests(unittest.TestCase):
 
     def test_frozen_layout_without_state_uses_exe_parent(self):
         with tempfile.TemporaryDirectory() as td:
-            root = Path(td) / "eNSP-Clone"
+            # tempfile may return a Windows 8.3 short path (e.g. RUNNER~1);
+            # install_dir() resolves sys.executable, so compare resolved roots.
+            root = (Path(td) / "eNSP-Clone").resolve()
             (root / "app").mkdir(parents=True)
             exe = root / "app" / "eNSP-Clone.exe"
             exe.write_bytes(b"exe")
