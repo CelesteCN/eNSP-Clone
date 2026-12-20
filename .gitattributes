@@ -1,0 +1,17 @@
+# Repository line-ending policy for reproducible snapshots and cross-platform builds.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+*.png binary
+*.cur binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.exe binary
+*.dll binary
+*.zip binary
+
+THIRD_PARTY_LICENSES/** -whitespace
+clone/web/vendor/*.LICENSE.txt -whitespace

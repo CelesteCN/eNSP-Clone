@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "comment": "QEMU/KVM 真实镜像清单；root_dir 可用环境变量 ENS_CLONE_QEMU_ROOT 覆盖。mem_budget_mb 按 guest 配置内存保守计入启动准入预算。",
+  "root_dir": "/var/lib/ensp-clone/qemu-images",
+  "images": {
+    "qemu_ne40e": {
+      "label": "NE40E 路由器（真实镜像）",
+      "color": "#4f8cff",
+      "ram": "约 1.5G（启动准入预算 2048MB）",
+      "base_image": "prepared/NE40E-prepared.qcow2",
+      "boot_mode": "kernel",
+      "kernel": "kernels/NE40E.vmlinuz",
+      "initrd": "kernels/NE40E.initrd",
+      "append": "root=/dev/sda1 rw console=ttyS0",
+      "mem_mb": 2048,
+      "mem_budget_mb": 2048,
+      "smp": 2,
+      "nics": 2,
+      "console_mode": "aux_vty",
+      "vty_port": 20000,
+      "startup_timeout_s": 360,
+      "overlay_policy": "fresh"
+    },
+    "qemu_ce": {
+      "label": "CE6800/S6800 交换机（真实镜像）",
+      "color": "#4f8cff",
+      "ram": "约 1.25G（启动准入预算 2048MB）",
+      "base_image": "prepared/CE-prepared.qcow2",
+      "boot_mode": "kernel",
+      "kernel": "kernels/CE.vmlinuz",
+      "initrd": "kernels/CE.initrd",
+      "append": "root=/dev/sda1 rw console=ttyS0",
+      "mem_mb": 2048,
+      "mem_budget_mb": 2048,
+      "smp": 2,
+      "nics": 2,
+      "console_mode": "aux_vty",
+      "vty_port": 20000,
+      "startup_timeout_s": 360,
+      "overlay_policy": "fresh"
+    },
+    "qemu_s5700": {
+      "label": "S5700 交换机（真实镜像）",
+      "color": "#6aa84f",
+      "ram": "约 0.75G（guest 配置 4096MB，准入预算 4096MB）",
+      "base_image": "src/huaweis5700-V200R001C00-EmulatedLab/hda.qcow2",
+      "boot_mode": "disk",
+      "uuid": "212b0134-f8be-48e7-b8ea-ed39c64e8c0b",
+      "mem_mb": 4096,
+      "mem_budget_mb": 4096,
+      "smp": 2,
+      "nics": 0,
+      "console_mode": "serial_console",
+      "startup_timeout_s": 180,
+      "overlay_policy": "fresh"
+    }
+  }
+}

@@ -1,0 +1,1190 @@
+{
+  "schema": 1,
+  "source_of_truth": "docs/ARCHITECTURE_BASELINE_V2.md §5; docs/project_facts.md 版本登记",
+  "roles": {
+    "network-admin": {
+      "level": 15,
+      "views": [
+        "*"
+      ],
+      "command_families": [
+        "*"
+      ]
+    },
+    "operator": {
+      "level": 3,
+      "views": [
+        "user",
+        "system"
+      ],
+      "command_families": [
+        "diagnostics"
+      ]
+    },
+    "guest": {
+      "level": 0,
+      "views": [
+        "user"
+      ],
+      "command_families": [
+        "diagnostics"
+      ]
+    }
+  },
+  "capability_paths": {
+    "vlan": [
+      "vlan",
+      "port link-type",
+      "port default vlan",
+      "port trunk allow-pass vlan",
+      "port trunk pvid vlan",
+      "port-isolate enable",
+      "display vlan"
+    ],
+    "stp": [
+      "stp",
+      "display stp"
+    ],
+    "ospf": [
+      "ospf",
+      "display ospf"
+    ],
+    "bgp": [
+      "bgp",
+      "display bgp"
+    ],
+    "dhcp": [
+      "dhcp",
+      "display ip pool"
+    ],
+    "wlan": [
+      "wlan",
+      "ap",
+      "ap-group",
+      "ap-id",
+      "radio",
+      "ssid",
+      "ssid-profile",
+      "vap-profile",
+      "regulatory-domain-profile",
+      "security-profile",
+      "capwap",
+      "display ap",
+      "display station",
+      "display vap",
+      "display wlan",
+      "display ssid-profile",
+      "display security-profile",
+      "display vap-profile",
+      "display ap-group",
+      "display capwap"
+    ],
+    "ap_management": [
+      "ap",
+      "ap-group",
+      "ap-id",
+      "ap-type",
+      "radio",
+      "capwap",
+      "display ap",
+      "display station",
+      "display ap-group"
+    ],
+    "firewall": [
+      "firewall-policy",
+      "security-zone",
+      "zone",
+      "rule",
+      "ips",
+      "anti-ddos",
+      "url-filter",
+      "display firewall"
+    ],
+    "nat": [
+      "nat",
+      "nat-policy",
+      "address-group",
+      "nat-server"
+    ],
+    "vxlan": [
+      "vxlan",
+      "vni",
+      "evpn"
+    ],
+    "mpls": [
+      "mpls"
+    ],
+    "stack": [
+      "stack",
+      "stack-port"
+    ]
+  },
+  "profiles": [
+    {
+      "profile_id": "s5700",
+      "vendor": "Huawei",
+      "platform_id": "huawei_vrp_sim",
+      "model_id": "S5700",
+      "display_name": "ENSP-LSW 交换机（S5700 Profile）",
+      "family": "s",
+      "device_types": [
+        "switch",
+        "qemu_s5700"
+      ],
+      "reference_versions": [
+        {
+          "model": "S5700-28C-HI",
+          "version": "V200R001C00",
+          "provenance": "real_image",
+          "evidence": "Golden Session s5700-v200r001c00-real-image-20261215；社区 EVE-NG 移植镜像 huaweis5700-V200R001C00-EmulatedLab 真实 display version 输出 Quidway S5700-28C-HI / VRP 5.110 (S5700 V200R001C00)；项目负责人 2026-12-15 批准接受该社区镜像来源并入库",
+          "status": "registered"
+        }
+      ],
+      "command_families": [
+        "system",
+        "interface",
+        "ethernet",
+        "vlan",
+        "stp",
+        "ip",
+        "routing",
+        "dhcp",
+        "diagnostics"
+      ],
+      "capabilities": {
+        "vlan": true,
+        "stp": true,
+        "ospf": true,
+        "bgp": true,
+        "dhcp": true,
+        "wlan": false,
+        "ap_management": false,
+        "firewall": false,
+        "nat": false,
+        "vxlan": false,
+        "mpls": false,
+        "stack": true
+      },
+      "interface_naming": {
+        "pattern": "GE1/0/{index}",
+        "prefix": "GE1/0/",
+        "first_index": 1,
+        "count": 10,
+        "abbreviation": "GE",
+        "long_name": "GigabitEthernet",
+        "slot": "1/0/",
+        "default_interface": "GE1/0/1"
+      },
+      "defaults": {
+        "view": "user",
+        "interface": "GE1/0/1",
+        "initial_config": {},
+        "resources": {}
+      },
+      "runtime_adapter": "host_simulator",
+      "config_commit_mode": "immediate",
+      "roles": {
+        "network-admin": {
+          "level": 15,
+          "views": [
+            "*"
+          ],
+          "command_families": [
+            "*"
+          ]
+        },
+        "operator": {
+          "level": 3,
+          "views": [
+            "user",
+            "system"
+          ],
+          "command_families": [
+            "diagnostics"
+          ]
+        },
+        "guest": {
+          "level": 0,
+          "views": [
+            "user"
+          ],
+          "command_families": [
+            "diagnostics"
+          ]
+        }
+      },
+      "rbac_supported": false,
+      "overrides": [
+        {
+          "view": "system",
+          "syntax": "stack slot <slot-id>",
+          "reason": "家族命令族显式重述基础树命令并覆盖该族帮助/行为声明",
+          "source": "specs/s.spec:45; specs/base.spec:100",
+          "test_id": "clone/vrp_cmdtree/tests/test_profiles.py::test_conflict_overrides_are_covered"
+        }
+      ]
+    },
+    {
+      "profile_id": "ce6800",
+      "vendor": "Huawei",
+      "platform_id": "huawei_vrp_sim",
+      "model_id": "CE6800",
+      "display_name": "CE6800 交换机 Profile",
+      "family": "ce",
+      "device_types": [
+        "qemu_ce"
+      ],
+      "reference_versions": [
+        {
+          "model": "S6800",
+          "version": "V800R011C00SPC607B607",
+          "provenance": "real_image",
+          "evidence": "Golden Session ce-s6800-real-image-20261215；CE.img 内 s6800 包真实 display version 输出 HUAWEI S6800 V800R011C00SPC607B607；项目负责人 2026-12-15 批准映射到 ce6800 Profile",
+          "status": "registered"
+        }
+      ],
+      "command_families": [
+        "system",
+        "interface",
+        "ethernet",
+        "vlan",
+        "stp",
+        "ip",
+        "routing",
+        "dhcp",
+        "vxlan",
+        "evpn",
+        "m-lag",
+        "diagnostics"
+      ],
+      "capabilities": {
+        "vlan": true,
+        "stp": true,
+        "ospf": true,
+        "bgp": true,
+        "dhcp": true,
+        "wlan": false,
+        "ap_management": false,
+        "firewall": false,
+        "nat": false,
+        "vxlan": true,
+        "mpls": false,
+        "stack": true
+      },
+      "interface_naming": {
+        "pattern": "GE1/0/{index}",
+        "prefix": "GE1/0/",
+        "first_index": 1,
+        "count": 10,
+        "abbreviation": "GE",
+        "long_name": "GigabitEthernet",
+        "slot": "1/0/",
+        "default_interface": "GE1/0/1"
+      },
+      "defaults": {
+        "view": "user",
+        "interface": "GE1/0/1",
+        "initial_config": {},
+        "resources": {}
+      },
+      "runtime_adapter": "host_simulator",
+      "config_commit_mode": "immediate",
+      "roles": {
+        "network-admin": {
+          "level": 15,
+          "views": [
+            "*"
+          ],
+          "command_families": [
+            "*"
+          ]
+        },
+        "operator": {
+          "level": 3,
+          "views": [
+            "user",
+            "system"
+          ],
+          "command_families": [
+            "diagnostics"
+          ]
+        },
+        "guest": {
+          "level": 0,
+          "views": [
+            "user"
+          ],
+          "command_families": [
+            "diagnostics"
+          ]
+        }
+      },
+      "rbac_supported": false,
+      "overrides": [
+        {
+          "view": "system",
+          "syntax": "bgp <as-number>",
+          "reason": "家族命令族显式重述基础树命令并覆盖该族帮助/行为声明",
+          "source": "specs/ce.spec:7; specs/base.spec:87",
+          "test_id": "clone/vrp_cmdtree/tests/test_profiles.py::test_conflict_overrides_are_covered"
+        }
+      ]
+    },
+    {
+      "profile_id": "ac6605",
+      "vendor": "Huawei",
+      "platform_id": "huawei_vrp_sim",
+      "model_id": "AC6605",
+      "display_name": "AC6605 无线控制器 Profile",
+      "family": "ac",
+      "device_types": [
+        "ac"
+      ],
+      "reference_versions": [
+        {
+          "model": "AC6605-26-PWR",
+          "version": "V200R007C10SPC300",
+          "provenance": "real_image",
+          "evidence": "Golden Session ac6605-v200r007c10spc300-real-image-20261216；本地安装 eNSP V1.3.00.100 自带 WLAN_AC_Base.vdi 经 eNSP resource_ac_6605.cfg 配置后真实 display version 输出 AC6605-26-PWR / VRP 5.160 (AC6605 V200R007C10SPC300)；隔离 QEMU overlay + 宿主等价启动钩子",
+          "status": "registered"
+        },
+        {
+          "model": "AC6605",
+          "version": "V200R010C00",
+          "provenance": "official-doc",
+          "evidence": "ARCHITECTURE_AUDIT.md、clone/README.md 的 display ap 对照记录（仅 WLAN/AP 命令族部分）",
+          "status": "partial"
+        }
+      ],
+      "command_families": [
+        "system",
+        "interface",
+        "vlan",
+        "stp",
+        "ip",
+        "dhcp",
+        "wlan",
+        "ap-management",
+        "security",
+        "diagnostics"
+      ],
+      "capabilities": {
+        "vlan": true,
+        "stp": true,
+        "ospf": true,
+        "bgp": true,
+        "dhcp": true,
+        "wlan": true,
+        "ap_management": true,
+        "firewall": false,
+        "nat": false,
+        "vxlan": false,
+        "mpls": false,
+        "stack": true
+      },
+      "interface_naming": {
+        "pattern": "GE0/0/{index}",
+        "prefix": "GE0/0/",
+        "first_index": 1,
+        "count": 10,
+        "abbreviation": "GE",
+        "long_name": "GigabitEthernet",
+        "slot": "1/0/",
+        "default_interface": "GE0/0/1"
+      },
+      "defaults": {
+        "view": "user",
+        "interface": "GE0/0/1",
+        "initial_config": {},
+        "resources": {}
+      },
+      "runtime_adapter": "host_simulator",
+      "config_commit_mode": "immediate",
+      "roles": {
+        "network-admin": {
+          "level": 15,
+          "views": [
+            "*"
+          ],
+          "command_families": [
+            "*"
+          ]
+        },
+        "operator": {
+          "level": 3,
+          "views": [
+            "user",
+            "system"
+          ],
+          "command_families": [
+            "diagnostics"
+          ]
+        },
+        "guest": {
+          "level": 0,
+          "views": [
+            "user"
+          ],
+          "command_families": [
+            "diagnostics"
+          ]
+        }
+      },
+      "rbac_supported": false,
+      "overrides": []
+    },
+    {
+      "profile_id": "airengine_9700",
+      "vendor": "Huawei",
+      "platform_id": "huawei_vrp_sim",
+      "model_id": "AirEngine 9700",
+      "display_name": "AirEngine 9700 无线接入点 Profile",
+      "family": "ap",
+      "device_types": [
+        "ap"
+      ],
+      "reference_versions": [
+        {
+          "model": "AirEngine 9700",
+          "version": "UNKNOWN",
+          "provenance": "none",
+          "evidence": "宿主机模拟，尚无官方参考版本页或真实采集记录",
+          "status": "unregistered"
+        }
+      ],
+      "command_families": [
+        "system",
+        "interface",
+        "wireless-basic",
+        "diagnostics"
+      ],
+      "capabilities": {
+        "vlan": true,
+        "stp": true,
+        "ospf": true,
+        "bgp": true,
+        "dhcp": true,
+        "wlan": true,
+        "ap_management": true,
+        "firewall": false,
+        "nat": false,
+        "vxlan": false,
+        "mpls": false,
+        "stack": true
+      },
+      "interface_naming": {
+        "pattern": "MultiGE0/0/{index}",
+        "prefix": "MultiGE0/0/",
+        "first_index": 0,
+        "count": 1,
+        "abbreviation": "MultiGE",
+        "long_name": "MultiGigabitEthernet",
+        "slot": "1/0/",
+        "default_interface": "MultiGE0/0/0"
+      },
+      "defaults": {
+        "view": "user",
+        "interface": "MultiGE0/0/0",
+        "initial_config": {},
+        "resources": {}
+      },
+      "runtime_adapter": "host_simulator",
+      "config_commit_mode": "immediate",
+      "roles": {
+        "network-admin": {
+          "level": 15,
+          "views": [
+            "*"
+          ],
+          "command_families": [
+            "*"
+          ]
+        },
+        "operator": {
+          "level": 3,
+          "views": [
+            "user",
+            "system"
+          ],
+          "command_families": [
+            "diagnostics"
+          ]
+        },
+        "guest": {
+          "level": 0,
+          "views": [
+            "user"
+          ],
+          "command_families": [
+            "diagnostics"
+          ]
+        }
+      },
+      "rbac_supported": false,
+      "overrides": [
+        {
+          "view": "user",
+          "syntax": "display version",
+          "reason": "家族命令族显式重述基础树命令并覆盖该族帮助/行为声明",
+          "source": "specs/ap.spec:4; specs/base.spec:5",
+          "test_id": "clone/vrp_cmdtree/tests/test_profiles.py::test_conflict_overrides_are_covered"
+        },
+        {
+          "view": "system",
+          "syntax": "sysname <name>",
+          "reason": "家族命令族显式重述基础树命令并覆盖该族帮助/行为声明",
+          "source": "specs/ap.spec:8; specs/base.spec:54",
+          "test_id": "clone/vrp_cmdtree/tests/test_profiles.py::test_conflict_overrides_are_covered"
+        },
+        {
+          "view": "system",
+          "syntax": "dhcp enable",
+          "reason": "家族命令族显式重述基础树命令并覆盖该族帮助/行为声明",
+          "source": "specs/ap.spec:10; specs/base.spec:69",
+          "test_id": "clone/vrp_cmdtree/tests/test_profiles.py::test_conflict_overrides_are_covered"
+        },
+        {
+          "view": "system",
+          "syntax": "snmp-agent community read <string>",
+          "reason": "家族命令族显式重述基础树命令并覆盖该族帮助/行为声明",
+          "source": "specs/ap.spec:11; specs/base.spec:59",
+          "test_id": "clone/vrp_cmdtree/tests/test_profiles.py::test_conflict_overrides_are_covered"
+        },
+        {
+          "view": "system",
+          "syntax": "info-center enable",
+          "reason": "家族命令族显式重述基础树命令并覆盖该族帮助/行为声明",
+          "source": "specs/ap.spec:12; specs/base.spec:55",
+          "test_id": "clone/vrp_cmdtree/tests/test_profiles.py::test_conflict_overrides_are_covered"
+        },
+        {
+          "view": "system",
+          "syntax": "stelnet server enable",
+          "reason": "家族命令族显式重述基础树命令并覆盖该族帮助/行为声明",
+          "source": "specs/ap.spec:13; specs/base.spec:103",
+          "test_id": "clone/vrp_cmdtree/tests/test_profiles.py::test_conflict_overrides_are_covered"
+        },
+        {
+          "view": "system",
+          "syntax": "ssh server enable",
+          "reason": "家族命令族显式重述基础树命令并覆盖该族帮助/行为声明",
+          "source": "specs/ap.spec:14; specs/base.spec:102",
+          "test_id": "clone/vrp_cmdtree/tests/test_profiles.py::test_conflict_overrides_are_covered"
+        },
+        {
+          "view": "system",
+          "syntax": "web server enable",
+          "reason": "家族命令族显式重述基础树命令并覆盖该族帮助/行为声明",
+          "source": "specs/ap.spec:15; specs/base.spec:105",
+          "test_id": "clone/vrp_cmdtree/tests/test_profiles.py::test_conflict_overrides_are_covered"
+        },
+        {
+          "view": "system",
+          "syntax": "undo web server enable",
+          "reason": "家族命令族显式重述基础树命令并覆盖该族帮助/行为声明",
+          "source": "specs/ap.spec:16; specs/base.spec:106",
+          "test_id": "clone/vrp_cmdtree/tests/test_profiles.py::test_conflict_overrides_are_covered"
+        }
+      ]
+    },
+    {
+      "profile_id": "usg6000f",
+      "vendor": "Huawei",
+      "platform_id": "huawei_vrp_sim",
+      "model_id": "USG6000F-E",
+      "display_name": "USG6000F-E 防火墙 Profile",
+      "family": "usg",
+      "device_types": [
+        "usg"
+      ],
+      "reference_versions": [
+        {
+          "model": "USG6000F-E",
+          "version": "UNKNOWN",
+          "provenance": "none",
+          "evidence": "宿主机模拟，尚无官方参考版本页或真实采集记录",
+          "status": "unregistered"
+        }
+      ],
+      "command_families": [
+        "system",
+        "interface",
+        "vlan",
+        "stp",
+        "ip",
+        "routing",
+        "dhcp",
+        "firewall",
+        "nat",
+        "security-policy",
+        "vpn",
+        "diagnostics"
+      ],
+      "capabilities": {
+        "vlan": true,
+        "stp": true,
+        "ospf": true,
+        "bgp": true,
+        "dhcp": true,
+        "wlan": false,
+        "ap_management": false,
+        "firewall": true,
+        "nat": true,
+        "vxlan": false,
+        "mpls": false,
+        "stack": true
+      },
+      "interface_naming": {
+        "pattern": "GE0/0/{index}",
+        "prefix": "GE0/0/",
+        "first_index": 0,
+        "count": 10,
+        "abbreviation": "GE",
+        "long_name": "GigabitEthernet",
+        "slot": "1/0/",
+        "default_interface": "GE0/0/0"
+      },
+      "defaults": {
+        "view": "user",
+        "interface": "GE0/0/0",
+        "initial_config": {},
+        "resources": {}
+      },
+      "runtime_adapter": "host_simulator",
+      "config_commit_mode": "immediate",
+      "roles": {
+        "network-admin": {
+          "level": 15,
+          "views": [
+            "*"
+          ],
+          "command_families": [
+            "*"
+          ]
+        },
+        "operator": {
+          "level": 3,
+          "views": [
+            "user",
+            "system"
+          ],
+          "command_families": [
+            "diagnostics"
+          ]
+        },
+        "guest": {
+          "level": 0,
+          "views": [
+            "user"
+          ],
+          "command_families": [
+            "diagnostics"
+          ]
+        }
+      },
+      "rbac_supported": false,
+      "overrides": [
+        {
+          "view": "system",
+          "syntax": "web server enable",
+          "reason": "家族命令族显式重述基础树命令并覆盖该族帮助/行为声明",
+          "source": "specs/usg.spec:31; specs/base.spec:105",
+          "test_id": "clone/vrp_cmdtree/tests/test_profiles.py::test_conflict_overrides_are_covered"
+        },
+        {
+          "view": "system",
+          "syntax": "ssl-vpn policy <name>",
+          "reason": "家族命令族显式重述基础树命令并覆盖该族帮助/行为声明",
+          "source": "specs/usg.spec:35; specs/base.spec:92",
+          "test_id": "clone/vrp_cmdtree/tests/test_profiles.py::test_conflict_overrides_are_covered"
+        },
+        {
+          "view": "system",
+          "syntax": "ipsec policy <name>",
+          "reason": "家族命令族显式重述基础树命令并覆盖该族帮助/行为声明",
+          "source": "specs/usg.spec:36; specs/base.spec:89",
+          "test_id": "clone/vrp_cmdtree/tests/test_profiles.py::test_conflict_overrides_are_covered"
+        }
+      ]
+    },
+    {
+      "profile_id": "ar6700",
+      "vendor": "Huawei",
+      "platform_id": "huawei_vrp_sim",
+      "model_id": "AR6700",
+      "display_name": "AR6700 路由器 Profile",
+      "family": "ar",
+      "device_types": [],
+      "reference_versions": [
+        {
+          "model": "AR6700",
+          "version": "UNKNOWN",
+          "provenance": "none",
+          "evidence": "宿主机模拟，尚无官方参考版本页或真实采集记录",
+          "status": "unregistered"
+        }
+      ],
+      "command_families": [
+        "system",
+        "interface",
+        "vlan",
+        "stp",
+        "ip",
+        "routing",
+        "dhcp",
+        "nat",
+        "diagnostics"
+      ],
+      "capabilities": {
+        "vlan": true,
+        "stp": true,
+        "ospf": true,
+        "bgp": true,
+        "dhcp": true,
+        "wlan": false,
+        "ap_management": false,
+        "firewall": false,
+        "nat": true,
+        "vxlan": false,
+        "mpls": false,
+        "stack": true
+      },
+      "interface_naming": {
+        "pattern": "GE0/0/{index}",
+        "prefix": "GE0/0/",
+        "first_index": 0,
+        "count": 9,
+        "abbreviation": "GE",
+        "long_name": "GigabitEthernet",
+        "slot": "1/0/",
+        "default_interface": "GE0/0/0"
+      },
+      "defaults": {
+        "view": "user",
+        "interface": "GE0/0/0",
+        "initial_config": {},
+        "resources": {}
+      },
+      "runtime_adapter": "host_simulator",
+      "config_commit_mode": "immediate",
+      "roles": {
+        "network-admin": {
+          "level": 15,
+          "views": [
+            "*"
+          ],
+          "command_families": [
+            "*"
+          ]
+        },
+        "operator": {
+          "level": 3,
+          "views": [
+            "user",
+            "system"
+          ],
+          "command_families": [
+            "diagnostics"
+          ]
+        },
+        "guest": {
+          "level": 0,
+          "views": [
+            "user"
+          ],
+          "command_families": [
+            "diagnostics"
+          ]
+        }
+      },
+      "rbac_supported": false,
+      "overrides": [
+        {
+          "view": "system",
+          "syntax": "undo ip route-static <ip-address> <mask> <ip-address>",
+          "reason": "家族命令族显式重述基础树命令并覆盖该族帮助/行为声明",
+          "source": "specs/ar.spec:18; specs/base.spec:66",
+          "test_id": "clone/vrp_cmdtree/tests/test_profiles.py::test_conflict_overrides_are_covered"
+        }
+      ]
+    },
+    {
+      "profile_id": "ne40e",
+      "vendor": "Huawei",
+      "platform_id": "huawei_vrp_real_image",
+      "model_id": "NE40E",
+      "display_name": "NE40E 路由器（真实镜像）",
+      "family": "ne",
+      "device_types": [
+        "router",
+        "qemu_ne40e"
+      ],
+      "reference_versions": [
+        {
+          "model": "NE40E",
+          "version": "V800R024C10B513",
+          "provenance": "real_image",
+          "evidence": "Golden Session ne40e-real-image-20261214；真实镜像 localhost/ensp-svrp:1.0.0 的 display version 输出 HUAWEI NE40E-X16 V800R024C10B513",
+          "status": "registered"
+        },
+        {
+          "model": "NE40E",
+          "version": "V800R011C00SPC607B607",
+          "provenance": "real_image",
+          "evidence": "Golden Session ne40e-v800r011c00spc607b607-real-image-20261215；NE40E.img 真实 display version 输出 HUAWEI NE40E V800R011C00SPC607B607；项目负责人 2026-12-15 批准登记为第二参考版本",
+          "status": "registered"
+        }
+      ],
+      "command_families": [
+        "system",
+        "interface",
+        "ip",
+        "routing",
+        "mpls",
+        "isis",
+        "ppp",
+        "diagnostics"
+      ],
+      "capabilities": {
+        "vlan": true,
+        "stp": true,
+        "ospf": true,
+        "bgp": true,
+        "dhcp": true,
+        "wlan": false,
+        "ap_management": false,
+        "firewall": false,
+        "nat": false,
+        "vxlan": false,
+        "mpls": true,
+        "stack": true
+      },
+      "interface_naming": {
+        "pattern": "GE3/0/{index}",
+        "prefix": "GE3/0/",
+        "first_index": 0,
+        "count": 10,
+        "abbreviation": "GE",
+        "long_name": "GigabitEthernet",
+        "slot": "1/0/",
+        "default_interface": "GE3/0/0"
+      },
+      "defaults": {
+        "view": "user",
+        "interface": "GE3/0/0",
+        "initial_config": {},
+        "resources": {}
+      },
+      "runtime_adapter": "real_image",
+      "config_commit_mode": "immediate",
+      "roles": {
+        "network-admin": {
+          "level": 15,
+          "views": [
+            "*"
+          ],
+          "command_families": [
+            "*"
+          ]
+        },
+        "operator": {
+          "level": 3,
+          "views": [
+            "user",
+            "system"
+          ],
+          "command_families": [
+            "diagnostics"
+          ]
+        },
+        "guest": {
+          "level": 0,
+          "views": [
+            "user"
+          ],
+          "command_families": [
+            "diagnostics"
+          ]
+        }
+      },
+      "rbac_supported": false,
+      "overrides": [
+        {
+          "view": "system",
+          "syntax": "ip route-static <ip-address> <mask> <ip-address>",
+          "reason": "家族命令族显式重述基础树命令并覆盖该族帮助/行为声明",
+          "source": "specs/ne.spec:11; specs/base.spec:64",
+          "test_id": "clone/vrp_cmdtree/tests/test_profiles.py::test_conflict_overrides_are_covered"
+        },
+        {
+          "view": "system",
+          "syntax": "bgp <as-number>",
+          "reason": "家族命令族显式重述基础树命令并覆盖该族帮助/行为声明",
+          "source": "specs/ne.spec:20; specs/base.spec:87",
+          "test_id": "clone/vrp_cmdtree/tests/test_profiles.py::test_conflict_overrides_are_covered"
+        }
+      ]
+    },
+    {
+      "profile_id": "terminal_pc",
+      "vendor": "Huawei",
+      "platform_id": "linux_shell",
+      "model_id": "PC-CLIENT",
+      "display_name": "PC 终端（容器 shell）",
+      "family": "terminal",
+      "device_types": [
+        "pc"
+      ],
+      "reference_versions": [
+        {
+          "model": "PC-CLIENT",
+          "version": "UNKNOWN",
+          "provenance": "not-vrp",
+          "evidence": "容器 shell，不是 VRP 设备",
+          "status": "not_applicable"
+        }
+      ],
+      "command_families": [
+        "terminal-shell"
+      ],
+      "capabilities": {
+        "vlan": false,
+        "stp": false,
+        "ospf": false,
+        "bgp": false,
+        "dhcp": false,
+        "wlan": false,
+        "ap_management": false,
+        "firewall": false,
+        "nat": false,
+        "vxlan": false,
+        "mpls": false,
+        "stack": false
+      },
+      "interface_naming": {
+        "pattern": "GE1/0/{index}",
+        "prefix": "GE1/0/",
+        "first_index": 0,
+        "count": 1,
+        "abbreviation": "GE",
+        "long_name": "GigabitEthernet",
+        "slot": "1/0/",
+        "default_interface": "GE1/0/0"
+      },
+      "defaults": {
+        "view": "user",
+        "interface": "GE1/0/0",
+        "initial_config": {},
+        "resources": {}
+      },
+      "runtime_adapter": "container_shell",
+      "config_commit_mode": "immediate",
+      "roles": {
+        "network-admin": {
+          "level": 15,
+          "views": [
+            "*"
+          ],
+          "command_families": [
+            "*"
+          ]
+        },
+        "operator": {
+          "level": 3,
+          "views": [
+            "user",
+            "system"
+          ],
+          "command_families": [
+            "diagnostics"
+          ]
+        },
+        "guest": {
+          "level": 0,
+          "views": [
+            "user"
+          ],
+          "command_families": [
+            "diagnostics"
+          ]
+        }
+      },
+      "rbac_supported": false,
+      "overrides": []
+    },
+    {
+      "profile_id": "terminal_sta",
+      "vendor": "Huawei",
+      "platform_id": "linux_shell",
+      "model_id": "STA",
+      "display_name": "STA 无线终端（容器 shell）",
+      "family": "terminal",
+      "device_types": [
+        "sta"
+      ],
+      "reference_versions": [
+        {
+          "model": "STA",
+          "version": "UNKNOWN",
+          "provenance": "not-vrp",
+          "evidence": "容器 shell，不是 VRP 设备",
+          "status": "not_applicable"
+        }
+      ],
+      "command_families": [
+        "terminal-shell"
+      ],
+      "capabilities": {
+        "vlan": false,
+        "stp": false,
+        "ospf": false,
+        "bgp": false,
+        "dhcp": false,
+        "wlan": false,
+        "ap_management": false,
+        "firewall": false,
+        "nat": false,
+        "vxlan": false,
+        "mpls": false,
+        "stack": false
+      },
+      "interface_naming": {
+        "pattern": "Wlan0/0/{index}",
+        "prefix": "Wlan0/0/",
+        "first_index": 0,
+        "count": 1,
+        "abbreviation": "Wlan",
+        "long_name": "Wlan",
+        "slot": "1/0/",
+        "default_interface": "Wlan0/0/0"
+      },
+      "defaults": {
+        "view": "user",
+        "interface": "Wlan0/0/0",
+        "initial_config": {},
+        "resources": {}
+      },
+      "runtime_adapter": "container_shell",
+      "config_commit_mode": "immediate",
+      "roles": {
+        "network-admin": {
+          "level": 15,
+          "views": [
+            "*"
+          ],
+          "command_families": [
+            "*"
+          ]
+        },
+        "operator": {
+          "level": 3,
+          "views": [
+            "user",
+            "system"
+          ],
+          "command_families": [
+            "diagnostics"
+          ]
+        },
+        "guest": {
+          "level": 0,
+          "views": [
+            "user"
+          ],
+          "command_families": [
+            "diagnostics"
+          ]
+        }
+      },
+      "rbac_supported": false,
+      "overrides": []
+    },
+    {
+      "profile_id": "cloud",
+      "vendor": "Generic",
+      "platform_id": "virtual_bridge",
+      "model_id": "CLOUD",
+      "display_name": "Cloud 虚拟网段（非 VRP）",
+      "family": "cloud",
+      "device_types": [
+        "cloud"
+      ],
+      "reference_versions": [
+        {
+          "model": "CLOUD",
+          "version": "UNKNOWN",
+          "provenance": "not-vrp",
+          "evidence": "虚拟二层桥接设备，没有命令行",
+          "status": "not_applicable"
+        }
+      ],
+      "command_families": [
+        "virtual-bridge"
+      ],
+      "capabilities": {
+        "vlan": false,
+        "stp": false,
+        "ospf": false,
+        "bgp": false,
+        "dhcp": false,
+        "wlan": false,
+        "ap_management": false,
+        "firewall": false,
+        "nat": false,
+        "vxlan": false,
+        "mpls": false,
+        "stack": false
+      },
+      "interface_naming": {
+        "pattern": "Ethernet0/0/{index}",
+        "prefix": "Ethernet0/0/",
+        "first_index": 0,
+        "count": 24,
+        "abbreviation": "Ethernet",
+        "long_name": "Ethernet",
+        "slot": "1/0/",
+        "default_interface": "Ethernet0/0/0"
+      },
+      "defaults": {
+        "view": "user",
+        "interface": "Ethernet0/0/0",
+        "initial_config": {},
+        "resources": {}
+      },
+      "runtime_adapter": "non_vrp_adapter",
+      "config_commit_mode": "immediate",
+      "roles": {
+        "network-admin": {
+          "level": 15,
+          "views": [
+            "*"
+          ],
+          "command_families": [
+            "*"
+          ]
+        },
+        "operator": {
+          "level": 3,
+          "views": [
+            "user",
+            "system"
+          ],
+          "command_families": [
+            "diagnostics"
+          ]
+        },
+        "guest": {
+          "level": 0,
+          "views": [
+            "user"
+          ],
+          "command_families": [
+            "diagnostics"
+          ]
+        }
+      },
+      "rbac_supported": false,
+      "overrides": []
+    }
+  ]
+}

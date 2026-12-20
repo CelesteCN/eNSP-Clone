@@ -1,0 +1,52 @@
+# ---- runtime / large / generated ----
+/app/
+backups/
+captures/
+export/
+labs/
+logs/
+paper/
+pro/
+probe/
+temp/
+work/
+wsl/
+clone/data/
+clone/logs/
+desktop/dist/
+dist/
+desktop/build/
+desktop/.venv/
+**/.venv/
+**/__pycache__/
+*.pyc
+*.pyo
+*.exe
+*.zip
+*.pdf
+*.log
+*.err
+desktop/ensp_app.py.bak_dup
+desktop/.unslop-anything/
+_ui_review/
+settings.json
+
+# ---- secrets / personal config ----
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+credentials*
+secrets*
+
+# ---- caches ----
+.pytest_cache/
+.coverage
+htmlcov/
+
+# ---- OS ----
+Thumbs.db
+.DS_Store

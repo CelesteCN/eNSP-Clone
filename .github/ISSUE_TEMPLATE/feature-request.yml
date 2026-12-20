@@ -1,0 +1,66 @@
+name: 功能建议
+description: 提出改进建议或新功能需求
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: background
+    attributes:
+      label: 背景与使用场景
+      description: 希望解决什么问题？当前有什么限制？
+      placeholder: 描述场景与痛点
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 建议方案
+      placeholder: 你希望如何改进
+    validations:
+      required: true
+  - type: dropdown
+    id: component
+    attributes:
+      label: 涉及模块
+      options:
+        - 桌面端
+        - 后端/CLI 模拟
+        - 安装器/卸载器
+        - WSL/运行时
+        - QEMU/KVM 真实镜像
+        - 文档/开发体验
+        - 其他
+    validations:
+      required: true
+  - type: checkboxes
+    id: goals
+    attributes:
+      label: 对核心目标的影响
+      description: 项目核心目标包括 Windows 独立安装、低资源占用、不依赖额外虚拟机、可追溯的设备证据
+      options:
+        - label: 不降低 Windows 独立安装/启停/卸载可靠性
+        - label: 不明显增加内存/磁盘占用
+        - label: 不引入来源不明或未授权的素材/数据
+        - label: 不确定，需要维护者评估
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 替代方案（可选）
+      placeholder: 是否有其他可行方案
+  - type: dropdown
+    id: willing
+    attributes:
+      label: 是否愿意参与实现
+      options:
+        - 愿意提交 PR
+        - 愿意提供测试/设备证据
+        - 仅提出建议
+    validations:
+      required: true
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: 确认
+      options:
+        - label: 本建议不包含密钥、个人路径、未授权镜像或受限制的厂商完整数据
+          required: true

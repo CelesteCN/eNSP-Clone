@@ -1,0 +1,112 @@
+name: 设备兼容性证据提交
+description: 提交设备 CLI 兼容性证据（脱敏公开摘要；原始证据按标准转交私有仓库）
+title: "[Device Evidence] <profile_id> / <model>"
+labels: ["compatibility"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > **请先阅读**仓库中的 `docs/DEVICE_COMPATIBILITY_EVIDENCE_STANDARD.md` 设备兼容性证据标准。
+        > 禁止在本 Issue 上传设备固件、镜像本体、许可证文件、密码、Token、个人路径、真实序列号或未脱敏抓包。
+        > 当前 AirEngine 9700 真实设备兼容性未验证，USG6000F 与 USG6306F 映射待确认（DEF-010 / ADR-014 W-002 阶段性豁免不等于验证通过）。
+  - type: dropdown
+    id: profile
+    attributes:
+      label: 目标 Profile
+      options:
+        - ar6700
+        - ne40e
+        - ce6800
+        - s5700
+        - ac6605
+        - airengine_9700
+        - usg6000f
+        - 其他/新增 Profile
+    validations:
+      required: true
+  - type: input
+    id: actual_model
+    attributes:
+      label: 实际设备自报型号
+      description: 必须填写设备实际自报型号（如 display version），不能直接抄 Profile 目标型号
+      placeholder: 例如 HUAWEI S5700-28C-HI
+    validations:
+      required: true
+  - type: input
+    id: software_version
+    attributes:
+      label: 实际软件/VRP/YunShan 版本
+      placeholder: 例如 VRP (R) software, Version 5.110 (S5700 V200R001C00)
+    validations:
+      required: true
+  - type: dropdown
+    id: evidence_type
+    attributes:
+      label: 证据类型
+      options:
+        - 真实硬件采集（verified-real-device）
+        - 合法授权官方镜像（verified-image）
+        - 合法授权社区镜像（需附来源与授权说明）
+        - 官方文档双人复核转写
+        - 仅 synthetic 边界样本（synthetic-only，不计入真实覆盖）
+    validations:
+      required: true
+  - type: textarea
+    id: source_auth
+    attributes:
+      label: 来源与授权声明
+      description: 镜像包/文档名称、获取渠道、授权或可接受使用依据、采集环境；请勿粘贴许可证文件本体
+      placeholder: 说明来源、获取方式与授权依据
+    validations:
+      required: true
+  - type: input
+    id: image_sha256
+    attributes:
+      label: 镜像包 SHA-256（如适用）
+      placeholder: 64 位十六进制哈希；无镜像可留空
+  - type: checkboxes
+    id: sample_types
+    attributes:
+      label: 已准备的样本类型
+      description: 至少包含 positive、abbr、help、negative 四类；仅 synthetic 样本请明确说明
+      options:
+        - label: positive（正例）
+        - label: abbr（唯一缩写）
+        - label: help（? 帮助）
+        - label: negative（错误/边界输入）
+    validations:
+      required: true
+  - type: textarea
+    id: public_summary
+    attributes:
+      label: 脱敏样本摘要与复现步骤
+      description: 粘贴脱敏后的命令、视图、预期与实际摘要；原始日志请按维护者要求通过私密渠道提交
+      placeholder: 命令、所在视图、脱敏输出摘要与复现步骤
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: 可复现环境
+      description: Windows/WSL2 版本、内核版本、KVM/TCG、QEMU 版本、隔离方式等
+      placeholder: 例如 Windows 11 + WSL2 + QEMU 10.2.1 / TCG 或真实设备型号
+    validations:
+      required: true
+  - type: textarea
+    id: mapping_request
+    attributes:
+      label: 型号映射或版本登记请求（如适用）
+      description: 实际型号与 Profile 目标不同（如 USG6306F → usg6000f）时必须说明理由与证据
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: 确认清单
+      options:
+        - label: 未包含密钥、密码、个人路径、真实序列号或未脱敏抓包
+          required: true
+        - label: 未上传未经授权的固件/镜像本体或许可证文件
+          required: true
+        - label: 未伪造输出，也未把 synthetic 样本写成真实设备/镜像通过
+          required: true
+        - label: 理解阶段性豁免（W-002）不等于真实验证通过，最终由维护者复核裁决
+          required: true

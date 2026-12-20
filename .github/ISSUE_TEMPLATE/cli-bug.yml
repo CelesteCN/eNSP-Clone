@@ -1,0 +1,84 @@
+name: CLI / 功能缺陷
+description: 报告 VRP 命令行、设备模拟、桌面端、安装器或运行时缺陷
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > 请勿粘贴密码、Token、个人路径、真实设备序列号、完整固件镜像或未脱敏抓包。安全漏洞请按 SECURITY.md 使用 GitHub Security Advisories 私密报告。
+  - type: dropdown
+    id: component
+    attributes:
+      label: 影响组件
+      options:
+        - VRP 命令行 / 命令树
+        - 桌面端界面
+        - 安装器 / 卸载器
+        - WSL / WSL 运行时
+        - QEMU/KVM 真实镜像运行时
+        - 文档 / 其他
+    validations:
+      required: true
+  - type: input
+    id: profile
+    attributes:
+      label: 设备 Profile / 模式（如适用）
+      placeholder: 例如 s5700 / ne40e / qemu_ce / 桌面端
+  - type: input
+    id: version_env
+    attributes:
+      label: 版本与运行环境
+      description: 提交/版本、Windows 版本、WSL2 内核、QEMU/Docker 版本等
+      placeholder: 例如 main @ abc1234，Windows 11，WSL2 内核 6.6.123.2
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: 视图与命令 / 操作步骤
+      description: CLI 问题请给出所在视图、提示符、输入命令；桌面端问题请给出操作步骤
+      placeholder: "[SW1-GigabitEthernet0/0/1] display this"
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 预期输出 / 行为
+      placeholder: 预期结果
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际输出 / 行为
+      placeholder: 实际结果（脱敏）
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: 1. ... 2. ... 3. ...
+    validations:
+      required: true
+  - type: input
+    id: cli_area
+    attributes:
+      label: 涉及的命令行特性（如适用）
+      placeholder: 例如 ? 帮助 / Tab 补全 / 缩写 / 参数校验
+  - type: textarea
+    id: logs
+    attributes:
+      label: 脱敏日志或截图（可选）
+      description: 请删除用户名、路径、序列号、密码、Token 或抓包隐私；不要上传固件/镜像
+      render: text
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: 确认清单
+      options:
+        - label: 已隐去密钥、密码、个人路径、真实序列号或未脱敏抓包
+          required: true
+        - label: 未上传未经授权的固件/镜像/厂商专有数据
+          required: true

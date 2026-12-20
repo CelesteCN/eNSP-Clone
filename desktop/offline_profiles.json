@@ -1,0 +1,185 @@
+{
+  "schema": 1,
+  "source": "clone/app/profiles.json",
+  "generated_by": "tools/sync_offline_profiles.py",
+  "catalog": {
+    "router": {
+      "label": "NE40E 路由器",
+      "ports": 10,
+      "if_prefix": "GE3/0/",
+      "port_base": 1,
+      "first_index": 0,
+      "profile_id": "ne40e"
+    },
+    "switch": {
+      "label": "ENSP-LSW 交换机",
+      "ports": 10,
+      "if_prefix": "GE1/0/",
+      "port_base": 0,
+      "first_index": 1,
+      "profile_id": "s5700"
+    },
+    "cloud": {
+      "label": "云（虚拟桥接）",
+      "ports": 24,
+      "if_prefix": "Ethernet0/0/",
+      "port_base": 0,
+      "first_index": 0,
+      "profile_id": "cloud"
+    },
+    "sta": {
+      "label": "STA 无线终端",
+      "ports": 1,
+      "if_prefix": "Wlan0/0/",
+      "port_base": 0,
+      "first_index": 0,
+      "profile_id": "terminal_sta"
+    },
+    "ap": {
+      "label": "AP 无线接入点",
+      "ports": 1,
+      "if_prefix": "MultiGE0/0/",
+      "port_base": 0,
+      "first_index": 0,
+      "profile_id": "airengine_9700"
+    },
+    "ac": {
+      "label": "AC 无线控制器",
+      "ports": 10,
+      "if_prefix": "GE0/0/",
+      "port_base": 0,
+      "first_index": 1,
+      "profile_id": "ac6605"
+    },
+    "usg": {
+      "label": "USG 防火墙",
+      "ports": 10,
+      "if_prefix": "GE0/0/",
+      "port_base": 0,
+      "first_index": 0,
+      "profile_id": "usg6000f"
+    },
+    "pc": {
+      "label": "PC 终端",
+      "ports": 1,
+      "if_prefix": "GE1/0/",
+      "port_base": 0,
+      "first_index": 0,
+      "profile_id": "terminal_pc"
+    },
+    "qemu_ne40e": {
+      "label": "NE40E 路由器（真实镜像）",
+      "ports": 10,
+      "if_prefix": "GE3/0/",
+      "port_base": 0,
+      "first_index": 0,
+      "profile_id": "ne40e"
+    },
+    "qemu_ce": {
+      "label": "CE6800/S6800 交换机（真实镜像）",
+      "ports": 10,
+      "if_prefix": "GE1/0/",
+      "port_base": 0,
+      "first_index": 1,
+      "profile_id": "ce6800"
+    },
+    "qemu_s5700": {
+      "label": "S5700 交换机（真实镜像）",
+      "ports": 10,
+      "if_prefix": "GE1/0/",
+      "port_base": 0,
+      "first_index": 1,
+      "profile_id": "s5700"
+    }
+  },
+  "iface_spec": {
+    "ce": [
+      "GE1/0/",
+      1,
+      10,
+      [
+        "MEth0/0/0"
+      ]
+    ],
+    "s": [
+      "GE1/0/",
+      1,
+      10,
+      [
+        "MEth0/0/0"
+      ]
+    ],
+    "ar": [
+      "GE0/0/",
+      0,
+      8,
+      [
+        "MEth0/0/0"
+      ]
+    ],
+    "usg": [
+      "GE0/0/",
+      0,
+      9,
+      [
+        "MEth0/0/0"
+      ]
+    ],
+    "ne": [
+      "GE3/0/",
+      0,
+      9,
+      [
+        "Eth0/0/0"
+      ]
+    ],
+    "ac": [
+      "GE0/0/",
+      1,
+      10,
+      []
+    ],
+    "pc_client": [
+      "GE1/0/",
+      0,
+      0,
+      []
+    ],
+    "pc_server": [
+      "GE1/0/",
+      0,
+      0,
+      []
+    ],
+    "pc_dual": [
+      "GE1/0/",
+      0,
+      0,
+      []
+    ],
+    "sta": [
+      "Wlan0/0/",
+      0,
+      0,
+      []
+    ],
+    "ap": [
+      "MultiGE0/0/",
+      0,
+      0,
+      []
+    ],
+    "cloud": [
+      "Ethernet0/0/",
+      0,
+      23,
+      []
+    ],
+    "hub": [
+      "Ethernet0/0/",
+      0,
+      23,
+      []
+    ]
+  }
+}

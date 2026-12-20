@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>eNSP Clone</title>
+<link rel="stylesheet" href="/static/vendor/xterm.css">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <div class="brand">eNSP Clone <span class="sub">轻量网络模拟器</span></div>
+  <div class="toolbar">
+    <button id="btn-connect" class="toggle">连线</button>
+    <button id="btn-start-all" class="primary">全部启动</button>
+    <button id="btn-stop-all">全部停止</button>
+    <button id="btn-selfcheck">自检</button>
+    <button id="btn-scene-export">导出场景</button>
+    <button id="btn-scene-import">导入场景</button>
+    <input id="scene-file" type="file" accept=".json,application/json" hidden>
+    <button id="btn-clear">清空</button>
+    <span id="mode" class="badge"></span>
+  </div>
+</header>
+
+<div class="layout">
+  <aside id="palette"></aside>
+
+  <main id="canvas-wrap">
+    <svg id="canvas">
+      <defs>
+        <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+          <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#1c2430" stroke-width="1"/>
+        </pattern>
+      </defs>
+      <rect id="bg" width="100%" height="100%" fill="url(#grid)"/>
+      <g id="links"></g>
+      <g id="devices"></g>
+    </svg>
+    <div id="hint">从左侧拖入设备，点“连线”后依次点两台设备</div>
+  </main>
+
+  <aside id="inspector" class="hidden">
+    <h3 id="ins-name">设备</h3>
+    <div class="row"><span>类型</span><b id="ins-type"></b></div>
+    <div class="row"><span>状态</span><b id="ins-status"></b></div>
+    <div class="row"><span>端口</span><b id="ins-ports"></b></div>
+    <div id="ins-portmap" class="portmap"></div>
+    <div class="row pc-only"><span>IP</span><b id="ins-pc">未配置</b></div>
+    <div id="ins-links" class="link-list"></div>
+    <div class="cfg-actions">
+      <button id="btn-export-cfg">导出配置</button>
+      <button id="btn-import-cfg">导入配置</button>
+      <input id="cfg-file" type="file" accept=".cfg,.txt" hidden>
+    </div>
+    <div class="actions">
+      <button id="btn-start" class="primary">启动</button>
+      <button id="btn-stop">停止</button>
+      <button id="btn-console">控制台</button>
+      <button id="btn-pc" class="pc-only">配置 IP</button>
+      <button id="btn-rename">重命名</button>
+      <button id="btn-reset">重置</button>
+      <button id="btn-del" class="danger">删除</button>
+    </div>
+  </aside>
+</div>
+
+<section id="console" class="hidden">
+  <div class="console-head">
+    <span id="console-title">控制台</span>
+    <button id="console-close">关闭</button>
+  </div>
+  <div id="console-term"></div>
+</section>
+
+<section id="selfcheck" class="hidden">
+  <div class="sc-head">
+    <span>环境自检</span>
+    <button id="selfcheck-close">关闭</button>
+  </div>
+  <div id="selfcheck-body"></div>
+</section>
+
+<section id="pc-config" class="hidden">
+  <div class="sc-head">
+    <span id="pc-title">PC 配置</span>
+    <button id="pc-close">关闭</button>
+  </div>
+  <div class="pc-body">
+    <label>IP 地址<input id="pc-ip" placeholder="例如 192.168.1.10" autocomplete="off"></label>
+    <label>子网掩码<input id="pc-mask" value="255.255.255.0" autocomplete="off"></label>
+    <label>默认网关<input id="pc-gw" placeholder="可留空" autocomplete="off"></label>
+    <label>DNS 1<input id="pc-dns1" placeholder="可留空" autocomplete="off"></label>
+    <label>DNS 2<input id="pc-dns2" placeholder="可留空" autocomplete="off"></label>
+    <div class="pc-actions">
+      <button id="pc-save" class="primary">保存并应用</button>
+      <button id="pc-cancel">取消</button>
+    </div>
+    <div id="pc-msg" class="muted"></div>
+  </div>
+</section>
+
+<script src="/static/vendor/xterm.js"></script>
+<script src="/static/vendor/addon-fit.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>
