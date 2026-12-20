@@ -47,7 +47,18 @@ jobs:
       - name: Security scan
         run: desktop/.venv/Scripts/python.exe tools/security_scan.py
       - name: Unified tests with UI smoke
-        run: desktop/.venv/Scripts/python.exe tools/run_tests.py --ui
+        shell: pwsh
+        run: |
+          $out = & desktop/.venv/Scripts/python.exe tools/run_tests.py --ui 2>&1
+          $code = $LASTEXITCODE
+          $out | ForEach-Object { Write-Host $_ }
+          if ($code -ne 0) {
+            $out | Select-Object -Last 12 | ForEach-Object {
+              $msg = ($_ -replace '%', '%25') -replace "`r", '%0D' -replace "`n", '%0A'
+              Write-Host "::error::$msg"
+            }
+            exit $code
+          }
       - name: Build desktop exe
         shell: cmd
         run: desktop\build.bat
