@@ -49,6 +49,7 @@ REQUIRED_FILES = [
     "tools/verify_release_artifacts.py",
     "tools/test_verify_release_artifacts.py",
     "tools/check_github_metadata.py",
+    "tools/test_run_tests_encoding.py",
     ".github/workflows/ci.yml",
     ".github/dependabot.yml",
     ".github/ISSUE_TEMPLATE/device-compatibility.yml",

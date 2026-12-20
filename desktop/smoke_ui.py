@@ -1,6 +1,12 @@
 # -*- coding: utf-8 -*-
 """界面冒烟：放置、命中、拖动、框选、选中、删除、缩放、连线、重绘都不报错。"""
 import os, sys, traceback
+
+try:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+except Exception:
+    pass
 from types import SimpleNamespace
 
 

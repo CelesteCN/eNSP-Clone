@@ -22,11 +22,21 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 
+def child_env(extra=None):
+    """子进程统一使用 UTF-8 输出，避免英文 Windows 的 cp1252 打印中文失败。"""
+    env = dict(os.environ)
+    env["PYTHONIOENCODING"] = "utf-8"
+    env["PYTHONUTF8"] = "1"
+    if extra:
+        env.update(extra)
+    return env
+
+
 def _has_module(py: str, name: str) -> bool:
     try:
         r = subprocess.run(
             [py, "-c", "import importlib.util,sys; sys.exit(0 if importlib.util.find_spec(%r) else 1)" % name],
-            capture_output=True, timeout=30)
+            capture_output=True, timeout=30, env=child_env())
         return r.returncode == 0
     except Exception:
         return False
@@ -57,7 +67,7 @@ def main(argv=None):
         nonlocal passed
         print("== %s" % name)
         try:
-            r = subprocess.run(cmd, cwd=cwd or ROOT, env=env,
+            r = subprocess.run(cmd, cwd=cwd or ROOT, env=child_env(env),
                                capture_output=True, text=True, encoding="utf-8", errors="replace")
         except Exception as exc:
             failed.append("%s: %s" % (name, exc))
@@ -104,6 +114,9 @@ def main(argv=None):
 
     # 2) 通用仓库检查（不依赖私有证据）
     run_step("dependency boundary", [sys.executable, str(ROOT / "tools" / "check_dependency_boundary.py")])
+    encoding_test = ROOT / "tools" / "test_run_tests_encoding.py"
+    if encoding_test.is_file():
+        run_step("test runner encoding test", [sys.executable, str(encoding_test)])
     docs_checker = ROOT / "tools" / "check_public_docs.py"
     if docs_checker.is_file():
         run_step("public docs check", [sys.executable, str(docs_checker)])

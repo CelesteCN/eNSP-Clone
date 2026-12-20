@@ -1,6 +1,12 @@
 # -*- coding: utf-8 -*-
 """对话框冒烟：设置/调色板/打印/许可证 能打开、尺寸不超出屏幕、能关掉。"""
 import os, sys, traceback
+
+try:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+except Exception:
+    pass
 os.environ.setdefault("ENSP_NO_BACKEND", "1")
 import ensp_app
 
