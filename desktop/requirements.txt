@@ -8,5 +8,5 @@ pyinstaller-hooks-contrib==2026.10
 pyte==0.8.2
 pywin32-ctypes==0.2.3
 setuptools==84.2.1
-wcwidth==0.9.5
+wcwidth==0.9.6
 websocket-client==1.9.2
