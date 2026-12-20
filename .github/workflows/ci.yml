@@ -49,12 +49,22 @@ jobs:
       - name: Unified tests with UI smoke
         shell: pwsh
         run: |
-          $out = & desktop/.venv/Scripts/python.exe tools/run_tests.py --ui 2>&1
+          $out = @(& desktop/.venv/Scripts/python.exe tools/run_tests.py --ui 2>&1)
           $code = $LASTEXITCODE
           $out | ForEach-Object { Write-Host $_ }
           if ($code -ne 0) {
-            $out | Select-Object -Last 12 | ForEach-Object {
-              $msg = ($_ -replace '%', '%25') -replace "`r", '%0D' -replace "`n", '%0A'
+            $start = -1
+            for ($i = 0; $i -lt $out.Count; $i++) {
+              if ($out[$i] -match '^\s*FAIL \(rc=') { $start = $i; break }
+            }
+            if ($start -ge 0) {
+              $end = [Math]::Min($start + 8, $out.Count - 1)
+              $slice = @($out[$start..$end])
+            } else {
+              $slice = @($out | Select-Object -Last 8)
+            }
+            foreach ($line in $slice) {
+              $msg = ([string]$line -replace '%', '%25') -replace "`r", '%0D' -replace "`n", '%0A'
               Write-Host "::error::$msg"
             }
             exit $code
