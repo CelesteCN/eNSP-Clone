@@ -57,4 +57,4 @@
 
 ## 7. 行为准则与安全报告渠道
 
-社区行为准则见 [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md)，安全问题报告见 [`SECURITY.md`](SECURITY.md)。当前私密联系渠道为公开仓库启用后的 GitHub Security Advisories/仓库维护者私密渠道；正式建仓后需由负责人在仓库设置中启用 Private vulnerability reporting，并可视需要补充专用邮箱。
+社区行为准则见 [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md)，安全问题报告见 [`SECURITY.md`](SECURITY.md)。公开仓库为 [CelesteCN/eNSP-Clone](https://github.com/CelesteCN/eNSP-Clone)；私密漏洞报告使用 GitHub Security Advisories / Private vulnerability reporting，若仓库页面暂未显示该入口，请通过维护者 [@CelesteCN](https://github.com/CelesteCN) 安排私密渠道。

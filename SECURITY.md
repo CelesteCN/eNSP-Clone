@@ -2,7 +2,7 @@
 
 ## 支持范围
 
-eNSP Clone 当前处于开源准备/持续开发阶段，尚未发布正式版本。安全修复默认面向最新 `main` 分支；正式发布后，将支持最新版本及上一个主版本（如版本支持表更新，以仓库 Release 说明为准）。
+eNSP Clone 当前处于公开源码持续开发阶段，尚未发布正式二进制版本。安全修复默认面向最新 `main` 分支；正式发布二进制版本后，将支持最新版本及上一个主版本（如版本支持表更新，以仓库 Release 说明为准）。
 
 本项目是本地 Windows 桌面应用：桌面端通过 WSL2 启动本地后端（默认仅监听 `127.0.0.1:8010`），安装器可能请求管理员权限以启用 WSL/虚拟机平台并写入 `.wslconfig`；项目不提供任何公网托管服务，也不分发设备固件/镜像。
 
@@ -10,7 +10,7 @@ eNSP Clone 当前处于开源准备/持续开发阶段，尚未发布正式版�
 
 **请不要通过公开 Issue、Pull Request、Discussion 或公开聊天披露漏洞细节、利用代码、真实设备凭据或未脱敏日志。**
 
-首选私密渠道：通过本仓库 GitHub 的 **Security Advisories / Private vulnerability reporting** 提交报告（仓库正式开通后由维护者启用）。当前未提供公开安全邮箱；维护者 GitHub 账号与仓库地址将在正式发布时登记，届时也可通过仓库主页的私密安全报告入口联系。
+首选私密渠道：本仓库已公开在 GitHub：[CelesteCN/eNSP-Clone](https://github.com/CelesteCN/eNSP-Clone)；请通过本仓库 GitHub 的 **Security → Report a vulnerability**（**Security Advisories / Private vulnerability reporting**）提交私密报告。若页面暂未显示该入口，表示 Private vulnerability reporting 尚未由维护者启用；此时请通过维护者 GitHub 账号 [@CelesteCN](https://github.com/CelesteCN) 联系安排私密渠道，切勿通过公开 Issue/PR 披露漏洞细节。当前未提供公开安全邮箱。
 
 报告建议包含：
 

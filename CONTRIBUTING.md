@@ -83,4 +83,4 @@ python tools/check_profiles.py
 ## 沟通与响应
 
 - 通过 GitHub Issues 讨论功能与缺陷；安全/行为准则问题按 `SECURITY.md` / `CODE_OF_CONDUCT.md` 走私密渠道。
-- 维护者以 best-effort 方式响应，目前不承诺固定 SLA；维护者 GitHub 账号将在正式仓库开通后于仓库主页登记。
+- 维护者以 best-effort 方式响应，目前不承诺固定 SLA；维护者 GitHub 账号为 [@CelesteCN](https://github.com/CelesteCN)，公开仓库地址为 [CelesteCN/eNSP-Clone](https://github.com/CelesteCN/eNSP-Clone)。

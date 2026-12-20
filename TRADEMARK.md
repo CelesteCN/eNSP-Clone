@@ -17,4 +17,4 @@ eNSP、Huawei、VRP 及华为其他产品名称、型号、标识和商标归华
 
 项目负责人于 2026-12-20 决定继续使用“eNSP Clone”项目名称，并保留本非官方/商标声明；该决定不构成任何法律意见。
 
-如权利人对名称、表述或仓库内容有疑问，或在仓库中发现不应公开的素材、商标或受保护内容，请通过公开仓库维护者的 GitHub 联系渠道或 Security Advisories 私下反馈，维护者会核实并处理。正式建仓后请以仓库主页公示的维护者联系方式为准。
+如权利人对名称、表述或仓库内容有疑问，或在仓库中发现不应公开的素材、商标或受保护内容，请通过维护者 GitHub 账号 [@CelesteCN](https://github.com/CelesteCN) 或仓库 Security Advisories 私下反馈，维护者会核实并处理。公开仓库地址为 [CelesteCN/eNSP-Clone](https://github.com/CelesteCN/eNSP-Clone)。
