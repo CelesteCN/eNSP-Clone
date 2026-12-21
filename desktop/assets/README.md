@@ -8,6 +8,7 @@
 | `desktop/make_ui_icons.py` | `toolbar/*.png`（工具栏线性图标） | 24 |
 | `desktop/make_cursor.py` | `cursor_plug.png`（连线水晶头光标图） | 1 |
 | `desktop/make_fiber_cursor.py` | `fiber_cursor.png`、`fiber_cursor.cur`（光纤光标预览与 Windows 光标） | 2 |
+| `desktop/make_app_icon.py` | `app_icon.png`（应用图标，README 顶部与程序图标源图） | 1 |
 
 重新生成（需要 Pillow）：
 
@@ -16,6 +17,7 @@ python desktop/make_dev_icons.py
 python desktop/make_ui_icons.py
 python desktop/make_cursor.py
 python desktop/make_fiber_cursor.py
+python desktop/make_app_icon.py
 ```
 
 脚本是确定性的，重复运行应得到相同 PNG/CUR 内容。
