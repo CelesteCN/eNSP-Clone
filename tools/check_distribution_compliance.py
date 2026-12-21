@@ -34,6 +34,10 @@ def main() -> int:
         PYTE_SRC / "SHA256SUMS",
         ROOT / "desktop" / "license_docs.py",
         ROOT / "desktop" / "eNSP-Clone.spec",
+        ROOT / "desktop" / "version_info.txt",
+        ROOT / "desktop" / "make_app_icon.py",
+        ROOT / "desktop" / "assets" / "app_icon.png",
+        ROOT / "desktop" / "assets" / "app_icon.ico",
         ROOT / "installer" / "build_offline_zip.py",
         ROOT / "installer" / "build_github_release_assets.py",
         ROOT / "installer" / "ONLINE_INSTALL_README.txt",
@@ -71,7 +75,8 @@ def main() -> int:
             errors.append("pyte 源码目录存在未登记文件: %s" % extra)
 
     spec = (ROOT / "desktop" / "eNSP-Clone.spec").read_text(encoding="utf-8") if (ROOT / "desktop" / "eNSP-Clone.spec").is_file() else ""
-    for marker in ("THIRD_PARTY_NOTICES.md", "THIRD_PARTY_LICENSES", "ENSP_PYTE_SOURCE", "licenses"):
+    for marker in ("THIRD_PARTY_NOTICES.md", "THIRD_PARTY_LICENSES", "ENSP_PYTE_SOURCE", "licenses",
+                   "app_icon.ico", "version_info.txt"):
         if marker not in spec:
             errors.append("PyInstaller spec 缺少分发配置: %s" % marker)
 
@@ -80,9 +85,14 @@ def main() -> int:
         if marker not in offline:
             errors.append("离线 ZIP 打包脚本缺少许可证文件收录: %s" % marker)
     online = (ROOT / "installer" / "build_github_release_assets.py").read_text(encoding="utf-8") if (ROOT / "installer" / "build_github_release_assets.py").is_file() else ""
-    for marker in ("THIRD_PARTY_NOTICES.md", "THIRD_PARTY_LICENSES.zip", "SHA256SUMS.txt", "安装说明.txt"):
+    for marker in ("THIRD_PARTY_NOTICES.md", "THIRD_PARTY_LICENSES.zip", "SHA256SUMS.txt", "安装说明.txt",
+                   "-win32icon:", "--desktop-exe"):
         if marker not in online:
             errors.append("在线 Release 打包脚本缺少发布资产: %s" % marker)
+    setup_cs = (ROOT / "installer" / "ensp_setup.cs").read_text(encoding="utf-8") if (ROOT / "installer" / "ensp_setup.cs").is_file() else ""
+    for marker in ('AssemblyVersion("1.0.0.0")', 'AssemblyFileVersion("1.0.0.0")', 'AssemblyProduct("eNSP Clone")'):
+        if marker not in setup_cs:
+            errors.append("安装器源码缺少版本资源: %s" % marker)
 
     notices = (ROOT / "THIRD_PARTY_NOTICES.md").read_text(encoding="utf-8") if (ROOT / "THIRD_PARTY_NOTICES.md").is_file() else ""
     for marker in ("sources/pyte-0.8.2", "许可证与第三方声明", "ENSP_PYTE_SOURCE"):

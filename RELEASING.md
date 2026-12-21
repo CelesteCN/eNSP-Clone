@@ -54,13 +54,15 @@ python3 tools/verify_release_artifacts.py --desktop-exe desktop/dist/eNSP-Clone.
 ```bash
 python installer/build_github_release_assets.py \
   --source-payload dist/release-1.0.0/eNSP-Clone-Payload.dat \
+  --desktop-exe desktop/dist/eNSP-Clone.exe \
   --out-dir dist/github-release-1.0.0
 ```
 
 脚本会：
 - 只提取 11 个正式条目并按规范顺序连续重打包，自动剔除旧 Payload 中未被引用的重复/遗留字节（旧 exe 空洞）；
 - 将 Payload 拆成 3 个 `< 2 GiB` 分卷（默认每卷 1900 MiB），每卷计算 SHA-256，并计算完整 Payload SHA-256；
-- 用系统 .NET Framework 4.x `csc.exe` 编译带内嵌发布清单的 `eNSP-Clone-Setup.exe`；清单包含 release tag、分卷名称/大小/SHA-256 与完整 Payload SHA-256；
+- 传入 `--desktop-exe` 时用新构建的 `desktop/dist/eNSP-Clone.exe` 替换源 Payload 内的桌面 exe 条目，并重算整包、分卷与清单哈希（不传则沿用源 Payload 内条目）；
+- 用系统 .NET Framework 4.x `csc.exe` 编译带内嵌发布清单、应用图标与 1.0.0.0 版本资源的 `eNSP-Clone-Setup.exe`；清单包含 release tag、分卷名称/大小/SHA-256 与完整 Payload SHA-256；
 - 生成 `manifest.json`、`SHA256SUMS.txt`、`安装说明.txt`、`LICENSE`、`THIRD_PARTY_NOTICES.md`、`THIRD_PARTY_LICENSES.zip`。
 
 Release 附件集合（SHA-256 覆盖除 `SHA256SUMS.txt` 自身外的全部附件）：
@@ -76,6 +78,8 @@ Release 附件集合（SHA-256 覆盖除 `SHA256SUMS.txt` 自身外的全部附�
 python installer/test_online_installer.py
 python tools/verify_github_release.py --release-dir dist/github-release-1.0.0
 ```
+
+桌面程序（PyInstaller spec）同样内嵌 `desktop/assets/app_icon.ico` 与 `desktop/version_info.txt`（1.0.0.0 版本信息）；`tools/verify_github_release.py` 在 Windows 上额外校验桌面 exe 与 `Setup.exe` 的图标资源和文件版本。
 
 `installer/test_online_installer.py` 使用合成小 Payload 与本地 HTTP Range 测试服务器覆盖：正常下载合并、跨进程断点续传、HTTP 500 重试、302 重定向、404 快速失败、分卷哈希损坏重下、ETag 变化从头重下、磁盘空间不足在联网前报 `E-DISK-SPACE`、离线同目录 Payload 优先、非环回 HTTP 拒绝、原始返回码 40/41 归一化与未知参数诊断。`tools/verify_github_release.py` 校验附件集合、SHA256SUMS、分卷小于 2 GiB、分卷合并后的完整 Payload/内部条目/SHA-256、`eNSP-Clone.exe` 为已验证冻结哈希、`Setup.exe --release-info` 与 manifest 一致、许可证包逐字节一致。
 

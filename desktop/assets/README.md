@@ -8,7 +8,7 @@
 | `desktop/make_ui_icons.py` | `toolbar/*.png`（工具栏线性图标） | 24 |
 | `desktop/make_cursor.py` | `cursor_plug.png`（连线水晶头光标图） | 1 |
 | `desktop/make_fiber_cursor.py` | `fiber_cursor.png`、`fiber_cursor.cur`（光纤光标预览与 Windows 光标） | 2 |
-| `desktop/make_app_icon.py` | `app_icon.png`（应用图标，README 顶部与程序图标源图） | 1 |
+| `desktop/make_app_icon.py` | `app_icon.png`（README 图标源图）、`app_icon.ico`（程序与安装器多尺寸图标） | 2 |
 
 重新生成（需要 Pillow）：
 

@@ -10,7 +10,11 @@
 用法：
     python installer/build_github_release_assets.py \
         --source-payload dist/release-1.0.0/eNSP-Clone-Payload.dat \
+        --desktop-exe desktop/dist/eNSP-Clone.exe \
         --out-dir dist/github-release-1.0.0
+
+不传 --desktop-exe 时沿用源 Payload 内的桌面 exe；传入时用新构建的
+desktop/dist/eNSP-Clone.exe 替换同名条目并重算整包、分卷和清单哈希。
 """
 from __future__ import annotations
 
@@ -157,17 +161,26 @@ class PartWriter:
         return self.parts, self.total_written, self.full_hash.hexdigest()
 
 
-def build_parts(source_payload: Path, out_dir: Path, part_size: int):
+def build_parts(source_payload: Path, out_dir: Path, part_size: int,
+                desktop_exe: Path | None = None):
     source_size = source_payload.stat().st_size
     payload_data_size, manifest_start, old_entries, _old_text = read_payload_manifest(source_payload)
     missing = [n for n in CANONICAL_ENTRIES if n not in old_entries]
     extra = [n for n in old_entries if n not in CANONICAL_ENTRIES]
     if missing or extra:
         raise SystemExit("源 payload 条目集合不符合预期: missing=%r extra=%r" % (missing, extra))
+    override_info = None
+    if desktop_exe is not None:
+        desktop_exe = Path(desktop_exe)
+        if not desktop_exe.is_file():
+            raise SystemExit("找不到新桌面 exe: %s" % desktop_exe)
+        override_info = (desktop_exe.stat().st_size, sha256_file(desktop_exe))
     entries_new = []
     offset = 0
     for name in CANONICAL_ENTRIES:
         _old_off, length, digest = old_entries[name]
+        if name == "eNSP-Clone.exe" and override_info is not None:
+            length, digest = override_info
         entries_new.append({"name": name, "offset": offset, "size": length, "sha256": digest})
         offset += length
     data_size = offset
@@ -181,19 +194,27 @@ def build_parts(source_payload: Path, out_dir: Path, part_size: int):
     writer = PartWriter(out_dir, part_prefix, part_size)
     with source_payload.open("rb") as src:
         for e in entries_new:
-            src_offset = old_entries[e["name"]][0]
-            src.seek(src_offset)
-            left = e["size"]
-            h = hashlib.sha256()
-            while left > 0:
-                chunk = src.read(min(4 * 1024 * 1024, left))
-                if not chunk:
-                    raise SystemExit("源 payload 读取提前结束: %s" % e["name"])
-                h.update(chunk)
-                writer.write(chunk)
-                left -= len(chunk)
+            if e["name"] == "eNSP-Clone.exe" and override_info is not None:
+                stream = desktop_exe.open("rb")
+            else:
+                src_offset = old_entries[e["name"]][0]
+                src.seek(src_offset)
+                stream = src
+            try:
+                left = e["size"]
+                h = hashlib.sha256()
+                while left > 0:
+                    chunk = stream.read(min(4 * 1024 * 1024, left))
+                    if not chunk:
+                        raise SystemExit("源条目读取提前结束: %s" % e["name"])
+                    h.update(chunk)
+                    writer.write(chunk)
+                    left -= len(chunk)
+            finally:
+                if stream is not src:
+                    stream.close()
             if h.hexdigest() != e["sha256"]:
-                raise SystemExit("源 payload 条目哈希不一致: %s" % e["name"])
+                raise SystemExit("条目哈希不一致: %s" % e["name"])
             print("条目 %-40s offset=%-12d size=%-10d sha256=%s" %
                   (e["name"], e["offset"], e["size"], e["sha256"]), flush=True)
     writer.write(payload_manifest)
@@ -248,6 +269,9 @@ def compile_setup(repo_root: Path, resource_text: str, out_exe: Path,
     source_cs = source_cs or (repo_root / "installer" / "ensp_setup.cs")
     if not source_cs.is_file():
         raise SystemExit("找不到安装器源码: %s" % source_cs)
+    icon_file = repo_root / "desktop" / "assets" / "app_icon.ico"
+    if not icon_file.is_file():
+        raise SystemExit("找不到安装器图标: %s" % icon_file)
     work_dir = repo_root / "work" / "github-release-build"
     work_dir.mkdir(parents=True, exist_ok=True)
     resource_file = work_dir / "embedded-online-manifest.txt"
@@ -257,6 +281,7 @@ def compile_setup(repo_root: Path, resource_text: str, out_exe: Path,
     cmd = [
         str(csc), "-nologo", "-target:exe", "-platform:x64", "-optimize+",
         "-out:" + str(out_exe),
+        "-win32icon:" + str(icon_file),
         "-resource:%s,eNSP.OnlineReleaseManifest.txt" % resource_file,
         str(source_cs),
     ]
@@ -296,6 +321,8 @@ def main(argv=None):
     root_default = Path(__file__).resolve().parent.parent
     ap.add_argument("--repo-root", default=str(root_default))
     ap.add_argument("--source-payload", default=str(root_default / "dist" / "release-1.0.0" / "eNSP-Clone-Payload.dat"))
+    ap.add_argument("--desktop-exe", default="",
+                    help="可选：用新构建的桌面 exe 替换源 Payload 内 eNSP-Clone.exe 条目")
     ap.add_argument("--out-dir", default=str(root_default / "dist" / "github-release-1.0.0"))
     ap.add_argument("--part-size", type=int, default=PART_SIZE_DEFAULT)
     ap.add_argument("--version", default=VERSION)
@@ -313,7 +340,8 @@ def main(argv=None):
     for old in list(out_dir.glob("eNSP-Clone-Payload.part*")) + [out_dir / "eNSP-Clone-Setup.exe"]:
         if old.is_file():
             old.unlink()
-    info = build_parts(source_payload, out_dir, args.part_size)
+    desktop_override = Path(args.desktop_exe).resolve() if args.desktop_exe else None
+    info = build_parts(source_payload, out_dir, args.part_size, desktop_override)
     base_url = "https://github.com/%s/releases/download/%s" % (args.repo, args.tag)
     resource_text = make_embedded_manifest(info, base_url, args.version, args.tag, args.repo)
     work_dir = repo_root / "work" / "github-release-build"
@@ -381,6 +409,7 @@ def main(argv=None):
         },
         "build": {
             "source_payload": source_payload.name,
+            "desktop_exe_override": bool(desktop_override),
             "old_payload_size": info["old_payload_size"],
             "old_referenced_bytes": info["old_referenced_bytes"],
             "part_size_limit": args.part_size,

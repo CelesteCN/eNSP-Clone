@@ -16,6 +16,14 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using Microsoft.Win32;
 
+[assembly: AssemblyTitle("eNSP Clone Setup")]
+[assembly: AssemblyDescription("eNSP Clone 安装器")]
+[assembly: AssemblyCompany("eNSP Clone contributors")]
+[assembly: AssemblyProduct("eNSP Clone")]
+[assembly: AssemblyCopyright("Copyright (c) 2026 eNSP Clone contributors")]
+[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyFileVersion("1.0.0.0")]
+
 namespace EnspSetup
 {
     class PayloadEntry
