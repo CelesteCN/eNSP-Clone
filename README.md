@@ -1,6 +1,6 @@
 # eNSP Clone
 
-面向 Windows 的网络仿真实验桌面项目（目标形态是未来可独立安装的 Windows 应用；当前公开源码运行仍需 WSL2/Linux 后端环境，详见“系统要求”）：在本地拓扑画布中放置设备、启动设备控制台、配置 VRP 风格的命令行，并用较低的资源开销完成网络实验。项目由 Tkinter 桌面端、FastAPI 后端、Docker 设备编排、软件交换机/命令树模拟与可选的 QEMU/KVM 真实镜像运行时组成。
+面向 Windows 的独立网络仿真实验桌面项目（可通过 GitHub Releases 在线安装器一键安装，也可从源码构建；从源码直接运行仍需 WSL2/Linux 后端环境，详见“系统要求”）：在本地拓扑画布中放置设备、启动设备控制台、配置 VRP 风格的命令行，并用较低的资源开销完成网络实验。项目由 Tkinter 桌面端、FastAPI 后端、Docker 设备编排、软件交换机/命令树模拟与可选的 QEMU/KVM 真实镜像运行时组成。
 
 > **非官方声明**：本项目是独立开源项目，与华为技术有限公司及其关联公司无任何关联，未获其赞助、授权或认可。eNSP、VRP、Huawei 等名称、商标和产品归各自权利人所有，本文提及仅用于说明兼容对象。本项目不包含、不提供任何厂商固件、设备镜像、专有文档或绕过授权的工具。
 
@@ -11,7 +11,7 @@
 - **DEF-010 阶段性验收豁免（ADR-014 / W-002）**：AirEngine 9700 真实设备兼容性**仍未验证**，USG6000F 与 USG6306F 的型号映射**仍待确认**；DEF-010 状态为 `Deferred`，不阻塞项目推进，但**不改变门禁与验证事实**。相关门禁仍报告 `INCOMPLETE` 并以非零状态退出，不能把豁免写成真实设备验证通过。
 - **M9 协议与数据平面**：未开始；部分命令当前只覆盖配置/语法层，逐条网络/转发行为断言仍未完成。
 - **真实镜像（KVM）运行时**：`qemu_ne40e`、`qemu_ce`、`qemu_s5700` 支持按清单启动/停止、控制台、内存准入与资源统计；当前不接入拓扑连线与抓包，S5700 Web 串口控制台尚未实现。设备镜像和内核等资产需使用者自行准备。
-- **公开仓库与源码状态**：本仓库源码已公开在 GitHub：[CelesteCN/eNSP-Clone](https://github.com/CelesteCN/eNSP-Clone)（**仅源码公开，尚未发布二进制安装包或设备镜像**）。许可证、社区协作文件、第三方许可证文本、CI/测试入口与公开快照审计已完成；桌面单文件程序与离线 ZIP 的源码构建配置已支持随附第三方许可证及 pyte 源码（可在“工具 → 许可证与第三方声明...”查看/导出）。命令树/帮助数据、原始 Golden Session 证据与设备镜像仍按负责人决定保留在私有仓库。
+- **公开仓库与发布渠道**：本仓库源码已公开在 GitHub：[CelesteCN/eNSP-Clone](https://github.com/CelesteCN/eNSP-Clone)。1.0.0 官方发布渠道为 GitHub Releases：用户只需下载 `eNSP-Clone-Setup.exe`，安装器会自动下载并校验小于 2 GiB 的 Payload 分卷后完成合并、解压和安装，无需手动下载分卷或安装 Ubuntu、WSL、VMware；Git 源码仓库只保存源码与许可证，不存放 Payload/分卷/exe、设备镜像、命令树/帮助数据或原始 Golden Session 证据。许可证、第三方许可证文本（含 pyte 源码导出/替换构建）与 CI/测试入口保持完整；离线安装包方式也保留兼容。
 
 ## 架构概览
 
@@ -35,7 +35,7 @@ WSL2 Linux 后端 (clone/app, FastAPI + Uvicorn)
 | `clone/vrp_cmdtree/` | VRP 命令树引擎、规格与测试源码；命令树/帮助快照是否随公开仓库分发待授权确认 |
 | `clone/web/` | 浏览器端辅助界面源码；`vendor/` 包含已核对版本的 xterm.js 5.5.0 与 FitAddon 0.10.0（MIT）及其许可证 |
 | `clone/scripts/` | Linux/WSL2 环境准备与回归脚本 |
-| `installer/` | Windows 离线安装器与卸载器源码（不含安装包数据） |
+| `installer/` | Windows 在线/离线安装器与卸载器源码、Release 分卷构建与校验工具（不含安装包数据） |
 | `tools/` | Profile 同步、兼容性/治理检查、统一测试、文档链接检查与安全扫描工具 |
 | `THIRD_PARTY_LICENSES/` | 后端/桌面依赖与 Python/Tcl/Tk 的第三方许可证原文，以及 pyte 0.8.2 对应源码与替换构建说明 |
 | `GOVERNANCE.md` / `TRADEMARK.md` | 项目治理、版本发布与商标/非官方声明 |
@@ -46,12 +46,12 @@ WSL2 Linux 后端 (clone/app, FastAPI + Uvicorn)
 
 本仓库不包含以下内容，也不会通过 Git 强制添加或整目录打包：
 
-- 设备固件、Docker 设备镜像、QEMU 镜像、内核镜像及离线安装包大型 payload；
+- 设备固件、Docker 设备镜像、QEMU 镜像、内核镜像及大型安装包 payload；Git 源码仓库不存放二进制安装包，安装器与分卷仅作为 GitHub Releases 附件发布（不写入 Git 历史）；
 - 原始 Golden Session 采集日志、厂商命令树/帮助快照及规格数据（负责人 2026-12-20 决定继续保留在私有治理/证据仓库）；
 - 用户数据、实验拓扑、抓包文件、本地 PDF/ZIP、备份、`work/`、`dist/`、缓存与虚拟环境；
 - `clone/web/vendor/` 中的第三方 xterm.js 文件为 MIT 许可，精确版本（xterm 5.5.0、addon-fit 0.10.0）与许可证原文已核对并随公开快照包含；详见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。
 
-使用者需要自行从合法来源准备设备镜像及相关数据，并遵守对应厂商与第三方许可。当前公开准备快照因此更偏向“原创源码可审计快照”，不等同于可直接运行的完整发行包。
+使用者需要自行从合法来源准备设备镜像及相关数据，并遵守对应厂商与第三方许可。完整功能可通过 GitHub Releases 的在线安装器获取；公开 Git 源码快照本身不包含私有命令树/证据与设备镜像，不能独立运行完整实验。
 
 ## 系统要求
 
@@ -61,7 +61,16 @@ WSL2 Linux 后端 (clone/app, FastAPI + Uvicorn)
 - Python 3.14 为当前后端与桌面端统一验证版本（后端验证环境 Python 3.14.4，桌面打包环境 Python 3.14.6；见 `THIRD_PARTY_NOTICES.md` 的组件版本）。
 - 磁盘和内存取决于设备镜像数量；仓库不附带镜像，无法给出固定的最低内存保证。
 
-> **当前运行要求与未来目标的差距**：当前公开源码的实际运行路径仍依赖 Windows 11 x64 + WSL2 与 Linux 发行版；Docker 设备路径需要 WSL2 内安装 Docker Engine 并以 root 运行后端，真实镜像（KVM）路径还需要 WSL2 内可用的 `/dev/kvm`、`qemu-system-x86_64` 与 `qemu-img`。桌面端在没有后端时可以进入离线草稿模式查看界面，但不能启动设备或运行真实网络实验。项目目标是通过未来的单一 Windows 离线安装包自动准备专用 WSL2 发行版与运行组件，让用户无需手工安装 Ubuntu、Docker、VMware 或配置 WSL2 环境；**该独立安装目标尚未在公开仓库交付，当前不能视为已经实现“免环境安装”**。设备镜像、命令树/Profile 数据仍需使用者按合法授权自行准备。
+> **安装方式与源码运行的区别**：安装阶段 Windows 11 x64 用户只需下载并运行 GitHub Releases 的 `eNSP-Clone-Setup.exe`；安装器会自动检查并准备 WSL2/虚拟机平台、专用发行版与随包组件，必要时请求管理员权限并引导重启，无需手工安装 Ubuntu、Docker、VMware 或配置 WSL2 环境。直接从源码运行后端仍依赖 WSL2/Linux 与相应开发环境（见“系统要求”）。设备镜像、命令树/Profile 数据中的厂商内容仍需使用者按合法授权自行准备。
+
+## 从 GitHub Releases 安装
+
+1. 打开 GitHub Releases 页面（https://github.com/CelesteCN/eNSP-Clone/releases ），只下载 `eNSP-Clone-Setup.exe`。
+2. 双击运行。安装器会检查 Windows 11 x64、磁盘空间和虚拟化/WSL 状态；需要时请求管理员权限启用 Windows 功能并提示重启，重启后自动续跑。
+3. 安装器从同一 Release 自动下载 `eNSP-Clone-Payload.part001`～`part003`，支持断点续传、失败重试、逐分卷与整包 SHA-256 校验、磁盘空间检查以及失败回滚；不需要手动解压或安装 Ubuntu、WSL、VMware。
+4. 可选校验附件：`manifest.json` 与 `SHA256SUMS.txt` 列出全部分卷和安装器的 SHA-256；`THIRD_PARTY_LICENSES.zip` 提供完整第三方许可证与 pyte 源码。
+
+离线安装方式保留兼容：将 `eNSP-Clone-Setup.exe` 与 `eNSP-Clone-Payload.dat` 放在同一目录运行即可（或显式加 `--offline`）。
 
 ## 从源码构建桌面端
 
@@ -136,7 +145,7 @@ Golden Session / M7 门禁依赖私有证据数据；当前记录为机检 5/7�
 - 真实镜像（KVM）设备目前只支持启停、控制台、内存准入与资源统计，不参与拓扑连线和抓包；拓扑连线与抓包针对 Docker/软件设备路径。
 - 部分 VRP 命令只有配置/语法层实现，逐条 net/forwarding 断言由 M9 协议与数据平面阶段承接。
 - 设备固件、镜像、命令树/帮助快照与原始证据不随本仓库分发；自行准备资产时需确保拥有合法使用权。
-- **尚无公开的 Windows 独立安装包**：当前公开仓库只包含源码；从源码运行仍需按“系统要求”准备 WSL2/Linux 后端环境。正式二进制发布前仍需完成 pyte LGPL-3.0 最终合规确认与干净 Windows 11 安装/卸载回归；离线安装包与设备镜像均不在本仓库分发。
+- **公开源码快照不独立可运行**：完整功能通过 GitHub Releases 的 `eNSP-Clone-Setup.exe` 安装；Git 源码仓库不包含私有命令树/证据与设备镜像，从源码直接运行仍需按“系统要求”准备 WSL2/Linux 后端环境。
 
 ## 参与贡献
 
@@ -145,7 +154,7 @@ Golden Session / M7 门禁依赖私有证据数据；当前记录为机检 5/7�
 - 安全问题私密报告：[`SECURITY.md`](SECURITY.md)
 - 设备兼容性证据标准：[`docs/DEVICE_COMPATIBILITY_EVIDENCE_STANDARD.md`](docs/DEVICE_COMPATIBILITY_EVIDENCE_STANDARD.md)
 - 项目治理与发布规则：[`GOVERNANCE.md`](GOVERNANCE.md)
-- 发布前检查与产物验证流程：[`RELEASING.md`](RELEASING.md)
+- 发布前检查与产物验证流程（含 GitHub Releases 在线分卷资产）：[`RELEASING.md`](RELEASING.md)
 - 商标与非官方声明：[`TRADEMARK.md`](TRADEMARK.md)
 - 提交问题请使用 `.github/ISSUE_TEMPLATE/` 中的模板，不要在公开 Issue 中粘贴固件镜像、密码、许可证文件、个人路径或未脱敏抓包。
 

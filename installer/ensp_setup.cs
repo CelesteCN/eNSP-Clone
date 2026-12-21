@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
+using System.Net;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Security.Principal;
@@ -30,6 +31,39 @@ namespace EnspSetup
         public int Code;
         public string Out;
         public string Err;
+    }
+
+    class OnlinePart
+    {
+        public string Name;
+        public long Size;
+        public string Sha256;
+    }
+
+    class OnlineRelease
+    {
+        public string Version;
+        public string Tag;
+        public string Repo;
+        public string BaseUrl;
+        public string PayloadName;
+        public long PayloadSize;
+        public string PayloadSha256;
+        public List<OnlinePart> Parts = new List<OnlinePart>();
+    }
+
+    class InstallerException : Exception
+    {
+        public string Code;
+        public string Title;
+        public string ActionText;
+        public string Details;
+        public int ExitCode;
+        public InstallerException(string code, string title, string message, string action, string details, int exitCode = 1)
+            : base(message)
+        {
+            Code = code; Title = title; ActionText = action; Details = details; ExitCode = exitCode;
+        }
     }
 
     [ComImport, Guid("00021401-0000-0000-C000-000000000046")]
@@ -71,7 +105,7 @@ namespace EnspSetup
 
     class Program
     {
-        const string VERSION = "0.2.0-p5";
+        const string VERSION = "1.0.0";
         const string DEFAULT_DISTRO = "ensp-clone";
         const string KERNEL_NAME = "bzImage-wsl-tipc-kvm";
         const string BACKEND_NAME = "backend.tar";
@@ -257,7 +291,8 @@ namespace EnspSetup
         static void Fail(string msg)
         {
             Log("错误: " + msg);
-            Environment.Exit(1);
+            throw new InstallerException("E-INSTALLER", "安装器无法继续", msg,
+                "请查看日志并修复问题后重试。", "");
         }
 
         static string QuoteArg(string s)
@@ -497,6 +532,518 @@ namespace EnspSetup
                 payloadPath = sibling;
                 return ext;
             }
+        }
+
+        // ===== 阶段 6：GitHub Releases 在线分卷下载、校验、断点续传与缓存合并 =====
+
+        const string ONLINE_MANIFEST_RESOURCE = "eNSP.OnlineReleaseManifest.txt";
+        const long MAX_RELEASE_PART_BYTES = 2147483647L; // GitHub Release 单附件必须小于 2 GiB
+        static string CachedDownloadDir = "";
+        static string CachedPayloadPath = "";
+
+        static string FormatBytes(long bytes)
+        {
+            if (bytes >= 1073741824L) return (bytes / 1048576.0).ToString("0.0") + " MiB (" + (bytes / 1073741824.0).ToString("0.00") + " GiB)";
+            if (bytes >= 1048576L) return (bytes / 1048576.0).ToString("0.0") + " MiB";
+            if (bytes >= 1024L) return (bytes / 1024.0).ToString("0.0") + " KiB";
+            return bytes + " B";
+        }
+
+        static bool IsHex64(string s)
+        {
+            return !String.IsNullOrEmpty(s) && s.Length == 64 && Regex.IsMatch(s, "^[0-9a-fA-F]{64}$");
+        }
+
+        static bool IsSafePartName(string name)
+        {
+            if (String.IsNullOrEmpty(name)) return false;
+            if (name.IndexOf('/') >= 0 || name.IndexOf('\\') >= 0 || name == "." || name == ".." || name.IndexOf("..") >= 0) return false;
+            return Regex.IsMatch(name, @"^[A-Za-z0-9._-]+$");
+        }
+
+        static bool IsLoopbackHost(string host)
+        {
+            if (String.IsNullOrEmpty(host)) return false;
+            string h = host.Trim('[', ']').ToLowerInvariant();
+            return h == "localhost" || h == "127.0.0.1" || h == "::1";
+        }
+
+        static string ValidateDownloadUrl(string raw)
+        {
+            Uri u;
+            if (String.IsNullOrWhiteSpace(raw) || !Uri.TryCreate(raw, UriKind.Absolute, out u))
+                throw new InstallerException("E-DOWNLOAD-URL", "下载地址无效", "无法解析下载地址: " + (raw ?? "(空)"),
+                    "请检查网络或使用 --download-base 指定有效的 HTTPS 地址。", "");
+            if (u.Scheme == Uri.UriSchemeHttps) return raw;
+            if (u.Scheme == Uri.UriSchemeHttp && IsLoopbackHost(u.Host)) return raw;
+            throw new InstallerException("E-DOWNLOAD-URL", "下载地址不安全",
+                "只允许从 HTTPS 下载，当前地址协议为 " + u.Scheme + "。",
+                "请使用官方 GitHub Releases HTTPS 地址；http 仅允许本机环回测试地址。", "url=" + raw);
+        }
+
+        static string ReadOnlineManifestResource()
+        {
+            Assembly asm = Assembly.GetExecutingAssembly();
+            Stream s = asm.GetManifestResourceStream(ONLINE_MANIFEST_RESOURCE);
+            if (s == null)
+            {
+                foreach (string n in asm.GetManifestResourceNames())
+                {
+                    if (n.EndsWith("OnlineReleaseManifest.txt", StringComparison.OrdinalIgnoreCase))
+                    {
+                        s = asm.GetManifestResourceStream(n);
+                        break;
+                    }
+                }
+            }
+            if (s == null) return "";
+            using (s)
+            using (StreamReader sr = new StreamReader(s, Encoding.UTF8))
+                return sr.ReadToEnd();
+        }
+
+        static bool TryLoadOnlineRelease(out OnlineRelease rel)
+        {
+            rel = null;
+            string text = ReadOnlineManifestResource();
+            if (String.IsNullOrWhiteSpace(text)) return false;
+            OnlineRelease r = new OnlineRelease();
+            foreach (string raw in text.Replace("\r\n", "\n").Replace("\r", "\n").Split('\n'))
+            {
+                string line = raw.Trim();
+                if (line.Length == 0) continue;
+                string[] p = line.Split('\t');
+                if (p.Length == 2 && p[0] == "VERSION") r.Version = p[1].Trim();
+                else if (p.Length == 2 && p[0] == "TAG") r.Tag = p[1].Trim();
+                else if (p.Length == 2 && p[0] == "REPO") r.Repo = p[1].Trim();
+                else if (p.Length == 2 && p[0] == "BASE_URL") r.BaseUrl = p[1].Trim();
+                else if (p.Length == 2 && p[0] == "PAYLOAD_NAME") r.PayloadName = p[1].Trim();
+                else if (p.Length == 2 && p[0] == "PAYLOAD_SIZE") r.PayloadSize = Int64.Parse(p[1].Trim());
+                else if (p.Length == 2 && p[0] == "PAYLOAD_SHA256") r.PayloadSha256 = p[1].Trim();
+                else if (p.Length == 4 && p[0] == "PART")
+                {
+                    OnlinePart part = new OnlinePart();
+                    part.Name = p[1].Trim(); part.Size = Int64.Parse(p[2].Trim()); part.Sha256 = p[3].Trim();
+                    r.Parts.Add(part);
+                }
+            }
+            if (String.IsNullOrEmpty(r.Version) || String.IsNullOrEmpty(r.PayloadName) || r.PayloadSize <= 0
+                || !IsSafePartName(r.PayloadName) || !IsHex64(r.PayloadSha256) || r.Parts.Count == 0)
+                throw new InstallerException("E-ONLINE-MANIFEST", "内嵌 Release 清单损坏",
+                    "安装器内的在线发布清单字段不完整或格式错误。", "请重新下载官方 Setup.exe。", "");
+            long sum = 0;
+            foreach (OnlinePart part in r.Parts)
+            {
+                if (!IsSafePartName(part.Name) || part.Size <= 0 || part.Size > MAX_RELEASE_PART_BYTES || !IsHex64(part.Sha256))
+                    throw new InstallerException("E-ONLINE-MANIFEST", "内嵌 Release 清单损坏",
+                        "分卷条目非法: " + (part.Name ?? "(空)"), "请重新下载官方 Setup.exe。", "size=" + part.Size);
+                sum += part.Size;
+                if (sum < 0) throw new InstallerException("E-ONLINE-MANIFEST", "分卷总大小溢出", "分卷大小总和非法。", "请重新下载官方 Setup.exe。", "");
+            }
+            if (sum != r.PayloadSize)
+                throw new InstallerException("E-ONLINE-MANIFEST", "分卷大小与 Payload 不一致",
+                    "分卷总和 " + sum + " 字节，Payload 声明 " + r.PayloadSize + " 字节。", "请重新下载官方 Setup.exe。", "");
+            if (String.IsNullOrEmpty(r.BaseUrl) && !String.IsNullOrEmpty(r.Repo) && !String.IsNullOrEmpty(r.Tag))
+                r.BaseUrl = "https://github.com/" + r.Repo + "/releases/download/" + r.Tag;
+            ValidateDownloadUrl(r.BaseUrl);
+            rel = r;
+            return true;
+        }
+
+        static long GetFreeBytesForPath(string path)
+        {
+            string root = Path.GetPathRoot(Path.GetFullPath(path));
+            DriveInfo di = new DriveInfo(root);
+            return di.AvailableFreeSpace;
+        }
+
+        static void EnsureDiskForDownload(string cacheDir, OnlineRelease rel, string stage)
+        {
+            long free = GetFreeBytesForPath(cacheDir);
+            long needPeak = rel.PayloadSize > (Int64.MaxValue - 268435456L) / 2 ? Int64.MaxValue : rel.PayloadSize * 2 + 268435456L;
+            long needAfter = rel.PayloadSize > Int64.MaxValue - MIN_FREE_BYTES_FULL ? Int64.MaxValue : rel.PayloadSize + MIN_FREE_BYTES_FULL;
+            long need = Math.Max(needPeak, needAfter);
+            if (free < need)
+            {
+                throw new InstallerException("E-DISK-SPACE", "下载安装所需磁盘空间不足",
+                    "目标磁盘可用 " + FormatBytes(free) + "，在线下载、合并并安装至少需要 " + FormatBytes(need)
+                    + "（分卷与合并缓存峰值，以及安装所需的 " + FormatBytes(MIN_FREE_BYTES_FULL) + " 余量）。",
+                    "请释放安装目录所在磁盘空间后重试；已校验分卷会保留以支持断点续传。",
+                    "stage=" + stage + " cacheDir=" + cacheDir + " need=" + need + " free=" + free);
+            }
+            Log("磁盘空间检查通过（" + stage + "）: 可用 " + FormatBytes(free) + "，需要至少 " + FormatBytes(need));
+        }
+
+        static void EnsureDiskDuringDownload(string cacheDir, OnlineRelease rel, long remainingBytes)
+        {
+            long free = GetFreeBytesForPath(cacheDir);
+            long need = remainingBytes + rel.PayloadSize + 134217728L;
+            if (need < remainingBytes || free < need)
+            {
+                throw new InstallerException("E-DISK-SPACE", "下载过程中磁盘空间不足",
+                    "目标磁盘剩余可用 " + FormatBytes(free) + "，完成剩余下载并合并至少需要 " + FormatBytes(need) + "。",
+                    "请释放安装目录所在磁盘空间后重新运行，已下载片段会保留用于断点续传。",
+                    "cacheDir=" + cacheDir + " free=" + free + " need=" + need);
+            }
+        }
+
+        static HttpWebResponse SendDownloadGet(string rawUrl, long rangeStart, string etag)
+        {
+            string url = ValidateDownloadUrl(rawUrl);
+            for (int redirect = 0; redirect < 12; redirect++)
+            {
+                Uri uri = new Uri(url);
+                HttpWebRequest req = (HttpWebRequest)WebRequest.Create(uri);
+                req.Method = "GET";
+                req.UserAgent = "eNSP-Clone-Setup/" + VERSION;
+                req.AllowAutoRedirect = false;
+                req.Timeout = 45000;
+                req.ReadWriteTimeout = 45000;
+                req.KeepAlive = true;
+                if (IsLoopbackHost(uri.Host)) req.Proxy = null;
+                if (rangeStart > 0)
+                {
+                    req.AddRange(rangeStart);
+                    if (!String.IsNullOrEmpty(etag)) req.Headers[HttpRequestHeader.IfRange] = etag;
+                }
+                HttpWebResponse resp = null;
+                try { resp = (HttpWebResponse)req.GetResponse(); }
+                catch (WebException we)
+                {
+                    resp = we.Response as HttpWebResponse;
+                    if (resp == null) throw;
+                }
+                int status = (int)resp.StatusCode;
+                if (status == 301 || status == 302 || status == 303 || status == 307 || status == 308)
+                {
+                    string loc = resp.Headers["Location"];
+                    resp.Close();
+                    if (String.IsNullOrEmpty(loc)) throw new IOException("HTTP 重定向缺少 Location 地址");
+                    Uri nextUri = new Uri(uri, loc);
+                    string next = nextUri.AbsoluteUri;
+                    Log("下载地址重定向 -> " + nextUri.GetLeftPart(UriPartial.Path));
+                    url = ValidateDownloadUrl(next);
+                    continue;
+                }
+                return resp;
+            }
+            throw new IOException("HTTP 重定向次数过多");
+        }
+
+        static void SaveEtagFile(string metaPath, string etag)
+        {
+            try
+            {
+                if (String.IsNullOrEmpty(etag)) TryDeleteFile(metaPath, false);
+                else File.WriteAllText(metaPath, etag, new UTF8Encoding(false));
+            }
+            catch { }
+        }
+
+        static void DownloadPartAttempt(OnlinePart part, string baseUrl, string tempPath, string metaPath)
+        {
+            string finalUrl = baseUrl.TrimEnd('/') + "/" + part.Name;
+            long have = File.Exists(tempPath) ? new FileInfo(tempPath).Length : 0;
+            if (have == part.Size) return;
+            if (have > part.Size)
+            {
+                TryDeleteFile(tempPath, false);
+                TryDeleteFile(metaPath, false);
+                have = 0;
+            }
+            string etag = (have > 0 && File.Exists(metaPath)) ? File.ReadAllText(metaPath, Encoding.UTF8).Trim() : "";
+            if (have == 0) TryDeleteFile(metaPath, false);
+            if (have > 0) Log("继续下载分卷 " + part.Name + ": 已有 " + FormatBytes(have) + " / " + FormatBytes(part.Size));
+            else Log("下载分卷 " + part.Name + " (" + FormatBytes(part.Size) + "): " + finalUrl);
+            HttpWebResponse resp = SendDownloadGet(finalUrl, have, etag);
+            try
+            {
+                int status = (int)resp.StatusCode;
+                if (status == 404 || status == 401 || status == 403)
+                {
+                    throw new InstallerException("E-DOWNLOAD-HTTP", "Release 分卷不存在或无权访问",
+                        "下载 " + part.Name + " 返回 HTTP " + status + "。",
+                        "请确认网络可访问 GitHub Releases，或使用 --download-base 指定镜像；不要绕过 TLS 校验。",
+                        "url=" + finalUrl + " status=" + status);
+                }
+                if (status == 416)
+                {
+                    throw new IOException("HTTP 416 Range Not Satisfiable（将校验收到的片段或从头重试）");
+                }
+                if (status != 200 && status != 206)
+                {
+                    throw new IOException("HTTP " + status + " " + resp.StatusDescription);
+                }
+                string respEtag = resp.Headers["ETag"] ?? "";
+                bool append = false;
+                long startOffset = 0;
+                if (status == 206)
+                {
+                    string range = resp.Headers["Content-Range"] ?? "";
+                    string expectedPrefix = "bytes " + have + "-";
+                    if (have <= 0 || !range.StartsWith(expectedPrefix, StringComparison.OrdinalIgnoreCase))
+                        throw new IOException("服务器返回的 Content-Range 与断点不一致: " + range);
+                    if (have > 0 && !String.IsNullOrEmpty(etag) && !String.IsNullOrEmpty(respEtag) && !String.Equals(etag, respEtag, StringComparison.Ordinal))
+                    {
+                        TryDeleteFile(tempPath, false);
+                        TryDeleteFile(metaPath, false);
+                        throw new IOException("服务器分卷 ETag 已变化，丢弃旧片段并将从头下载");
+                    }
+                    append = true;
+                    startOffset = have;
+                }
+                else
+                {
+                    if (have > 0) Log("服务器返回 200（不支持续传或 If-Range 不匹配），从头下载分卷 " + part.Name);
+                    append = false;
+                    startOffset = 0;
+                    if (File.Exists(tempPath)) TryDeleteFile(tempPath, false);
+                }
+                SaveEtagFile(metaPath, respEtag);
+                using (Stream rs = resp.GetResponseStream())
+                using (FileStream fs = new FileStream(tempPath, append ? FileMode.Append : FileMode.Create, FileAccess.Write, FileShare.Read))
+                {
+                    byte[] buf = new byte[1024 * 1024];
+                    long written = append ? have : 0;
+                    int nextPct = (int)(written * 100L / part.Size) + 10;
+                    if (nextPct > 100) nextPct = 100;
+                    while (true)
+                    {
+                        int n = rs.Read(buf, 0, buf.Length);
+                        if (n <= 0) break;
+                        fs.Write(buf, 0, n);
+                        written += n;
+                        if (written > part.Size) throw new IOException("服务器返回的数据超过分卷声明大小");
+                        int pct = (int)(written * 100L / part.Size);
+                        if (pct >= nextPct || written == part.Size)
+                        {
+                            Log("分卷进度 " + part.Name + ": " + FormatBytes(written) + " / " + FormatBytes(part.Size) + " (" + pct + "%)");
+                            nextPct = pct + 10;
+                            if (nextPct > 100) nextPct = 100;
+                        }
+                    }
+                    fs.Flush();
+                }
+                long finalLen = File.Exists(tempPath) ? new FileInfo(tempPath).Length : 0;
+                if (finalLen != part.Size)
+                    throw new IOException("下载连接提前结束: 已收到 " + finalLen + " / " + part.Size + " 字节");
+            }
+            finally
+            {
+                try { resp.Close(); } catch { }
+            }
+        }
+
+        static void DownloadPart(OnlineRelease rel, OnlinePart part, string baseUrl, string cacheDir, int maxAttempts, int delayMs)
+        {
+            string finalPath = Path.Combine(cacheDir, part.Name);
+            string tempPath = finalPath + ".part";
+            string metaPath = tempPath + ".etag";
+            if (File.Exists(finalPath))
+            {
+                long len = new FileInfo(finalPath).Length;
+                if (len == part.Size && String.Equals(GetFileSha256(finalPath), part.Sha256, StringComparison.OrdinalIgnoreCase))
+                {
+                    Log("分卷已存在且校验一致，跳过下载: " + part.Name);
+                    return;
+                }
+                Log("已存在的分卷校验不一致，重新下载: " + part.Name);
+                TryDeleteFile(finalPath, false);
+            }
+            int attempts = maxAttempts < 1 ? 1 : maxAttempts;
+            string lastError = "";
+            string lastCode = "E-DOWNLOAD-FAILED";
+            for (int attempt = 1; attempt <= attempts; attempt++)
+            {
+                try
+                {
+                    lastCode = "E-DOWNLOAD-FAILED";
+                    DownloadPartAttempt(part, baseUrl, tempPath, metaPath);
+                    if (!File.Exists(tempPath)) throw new IOException("下载完成后缺少缓存分卷文件");
+                    long len = new FileInfo(tempPath).Length;
+                    if (len != part.Size) throw new IOException("分卷大小不匹配: 期望 " + part.Size + " 实际 " + len);
+                    string got = GetFileSha256(tempPath);
+                    if (!String.Equals(got, part.Sha256, StringComparison.OrdinalIgnoreCase))
+                    {
+                        lastCode = "E-DOWNLOAD-HASH";
+                        TryDeleteFile(tempPath, false);
+                        TryDeleteFile(metaPath, false);
+                        throw new IOException("分卷 SHA-256 不匹配: 期望 " + part.Sha256 + " 实际 " + got);
+                    }
+                    if (File.Exists(finalPath)) TryDeleteFile(finalPath, false);
+                    File.Move(tempPath, finalPath);
+                    TryDeleteFile(metaPath, false);
+                    Log("分卷下载与 SHA-256 校验通过: " + part.Name + " (" + FormatBytes(part.Size) + ")");
+                    return;
+                }
+                catch (InstallerException) { throw; }
+                catch (Exception ex)
+                {
+                    lastError = FlattenException(ex);
+                    long freeNow = GetFreeBytesForPath(cacheDir);
+                    if (lastCode != "E-DOWNLOAD-HASH")
+                    {
+                        if (freeNow < 64L * 1024L * 1024L) lastCode = "E-DISK-SPACE";
+                        else lastCode = (ex.Message.IndexOf("HTTP 4", StringComparison.OrdinalIgnoreCase) >= 0) ? "E-DOWNLOAD-HTTP" : "E-DOWNLOAD-FAILED";
+                    }
+                    long have = File.Exists(tempPath) ? new FileInfo(tempPath).Length : 0;
+                    Log("分卷失败（第 " + attempt + "/" + attempts + " 次）: " + part.Name + ": " + ex.Message + "；保留已下载 " + FormatBytes(have) + "；磁盘可用 " + FormatBytes(freeNow));
+                    if (attempt < attempts)
+                    {
+                        int wait = delayMs * attempt;
+                        if (wait > 30000) wait = 30000;
+                        if (wait < 0) wait = 0;
+                        if (wait > 0) Thread.Sleep(wait);
+                    }
+                }
+            }
+            bool diskFailure = lastCode == "E-DISK-SPACE";
+            throw new InstallerException(lastCode, diskFailure ? "下载过程中磁盘空间不足" : "分卷下载失败",
+                (diskFailure ? "下载分卷 " + part.Name + " 时目标磁盘空间不足（" : "分卷 " + part.Name + " 在 " + attempts + " 次尝试后仍未成功: ") + lastError,
+                diskFailure ? "请释放安装目录所在磁盘空间后重新运行，已下载片段会保留用于断点续传。" : "请检查网络后重新运行 Setup.exe，已下载片段会继续断点续传；也可用 --cache-dir 指定其他磁盘。",
+                "baseUrl=" + baseUrl + " cache=" + cacheDir + " part=" + part.Name);
+        }
+
+        static void CleanupPartFiles(OnlineRelease rel, string cacheDir)
+        {
+            if (rel == null || String.IsNullOrEmpty(cacheDir)) return;
+            foreach (OnlinePart part in rel.Parts)
+            {
+                TryDeleteFile(Path.Combine(cacheDir, part.Name), false);
+                TryDeleteFile(Path.Combine(cacheDir, part.Name + ".part"), false);
+                TryDeleteFile(Path.Combine(cacheDir, part.Name + ".part.etag"), false);
+            }
+        }
+
+        static string PrepareOnlinePayload(string installDir, string baseOverride, int maxAttempts, int delayMs, string cacheOverride)
+        {
+            OnlineRelease rel;
+            if (!TryLoadOnlineRelease(out rel)) return "";
+            string baseUrl = ValidateDownloadUrl(String.IsNullOrEmpty(baseOverride) ? rel.BaseUrl : baseOverride).TrimEnd('/');
+            string cacheDir = String.IsNullOrEmpty(cacheOverride) ? Path.Combine(installDir, "wsl", "download-cache") : Path.GetFullPath(cacheOverride);
+            Directory.CreateDirectory(cacheDir);
+            string mergedPath = Path.Combine(cacheDir, rel.PayloadName);
+            CachedDownloadDir = cacheDir;
+            CachedPayloadPath = mergedPath;
+            Log("在线发布清单: repo=" + rel.Repo + " tag=" + rel.Tag + " version=" + rel.Version + " 分卷=" + rel.Parts.Count + " payload=" + FormatBytes(rel.PayloadSize));
+            Log("在线下载源: " + baseUrl + "；缓存目录: " + cacheDir);
+            if (File.Exists(mergedPath))
+            {
+                long len = new FileInfo(mergedPath).Length;
+                if (len == rel.PayloadSize && String.Equals(GetFileSha256(mergedPath), rel.PayloadSha256, StringComparison.OrdinalIgnoreCase))
+                {
+                    Log("发现已校验的缓存 Payload，跳过重复下载: " + mergedPath);
+                    CleanupPartFiles(rel, cacheDir);
+                    return mergedPath;
+                }
+                Log("缓存 Payload 校验不一致，删除并重新下载合并: " + mergedPath);
+                TryDeleteFile(mergedPath, false);
+            }
+            EnsureDiskForDownload(cacheDir, rel, "下载前");
+            int idx = 0;
+            foreach (OnlinePart part in rel.Parts)
+            {
+                idx++;
+                long remaining = 0;
+                for (int j = idx - 1; j < rel.Parts.Count; j++) remaining += rel.Parts[j].Size;
+                EnsureDiskDuringDownload(cacheDir, rel, remaining);
+                Log("[" + idx + "/" + rel.Parts.Count + "] 准备分卷 " + part.Name);
+                DownloadPart(rel, part, baseUrl, cacheDir, maxAttempts, delayMs);
+            }
+            long freeBeforeMerge = GetFreeBytesForPath(cacheDir);
+            if (freeBeforeMerge < rel.PayloadSize + 134217728L)
+                throw new InstallerException("E-DISK-SPACE", "合并分卷磁盘空间不足",
+                    "合并 Payload 至少还需要 " + FormatBytes(rel.PayloadSize + 134217728L) + "，当前可用 " + FormatBytes(freeBeforeMerge) + "。",
+                    "请释放目标磁盘空间后重试，已校验分卷会保留。", "cacheDir=" + cacheDir);
+            string tmpMerged = mergedPath + ".tmp";
+            TryDeleteFile(tmpMerged, false);
+            try
+            {
+                Log("合并 " + rel.Parts.Count + " 个分卷并计算完整 Payload SHA-256...");
+                string gotPayload;
+                using (FileStream outFs = File.Create(tmpMerged))
+                using (SHA256 sha = SHA256.Create())
+                {
+                    byte[] buf = new byte[1024 * 1024];
+                    long total = 0;
+                    foreach (OnlinePart part in rel.Parts)
+                    {
+                        string partPath = Path.Combine(cacheDir, part.Name);
+                        using (FileStream inFs = File.OpenRead(partPath))
+                        {
+                            int n;
+                            while ((n = inFs.Read(buf, 0, buf.Length)) > 0)
+                            {
+                                sha.TransformBlock(buf, 0, n, null, 0);
+                                outFs.Write(buf, 0, n);
+                                total += n;
+                            }
+                        }
+                    }
+                    sha.TransformFinalBlock(new byte[0], 0, 0);
+                    outFs.Flush();
+                    StringBuilder sb = new StringBuilder();
+                    foreach (byte b in sha.Hash) sb.Append(b.ToString("x2"));
+                    gotPayload = sb.ToString();
+                    if (total != rel.PayloadSize || !String.Equals(gotPayload, rel.PayloadSha256, StringComparison.OrdinalIgnoreCase))
+                        throw new InstallerException("E-PAYLOAD-HASH", "Payload 完整校验失败",
+                            "合并后大小=" + total + "，SHA-256=" + gotPayload + "，与发布清单不一致。",
+                            "请清理缓存后重新下载；已校验分卷会保留用于排查。", "expected=" + rel.PayloadSha256);
+                }
+                try
+                {
+                    long pStart, pFileSize;
+                    ReadManifestFromFile(tmpMerged, out pStart, out pFileSize);
+                    if (pStart != 0)
+                        throw new InvalidDataException("合并 Payload 的 manifest 起点不为 0: " + pStart);
+                }
+                catch (Exception ex)
+                {
+                    throw new InstallerException("E-PAYLOAD-MANIFEST", "Payload 内部清单校验失败",
+                        "合并后的 Payload 无法解析内部 manifest: " + ex.Message, "请清理缓存后重新下载。", "");
+                }
+                if (File.Exists(mergedPath)) File.Delete(mergedPath);
+                File.Move(tmpMerged, mergedPath);
+            }
+            catch (InstallerException) { TryDeleteFile(tmpMerged, false); throw; }
+            catch (Exception ex)
+            {
+                TryDeleteFile(tmpMerged, false);
+                throw new InstallerException("E-PAYLOAD-MERGE", "合并分卷失败",
+                    "合并或校验分卷时发生错误: " + ex.Message, "请检查磁盘空间与权限后重试，已校验分卷会保留。", FlattenException(ex));
+            }
+            Log("分卷合并与完整 SHA-256 校验通过: " + rel.PayloadName + " (" + FormatBytes(rel.PayloadSize) + ")");
+            CleanupPartFiles(rel, cacheDir);
+            return mergedPath;
+        }
+
+        static void CleanupDownloadCache(string dir, bool includeStableExe = false)
+        {
+            if (String.IsNullOrEmpty(dir)) return;
+            string stable = Path.Combine(dir, "eNSP-Clone-Setup-Resume.exe");
+            if (includeStableExe) TryDeleteFile(stable, false);
+            if (Directory.Exists(dir))
+            {
+                if (TryDeleteDir(dir, false)) Log("已清理下载缓存目录: " + dir);
+                else Log("警告: 下载缓存目录未完全清理，可手动删除: " + dir);
+            }
+        }
+
+        static string GetOnlineReleaseInfo()
+        {
+            OnlineRelease rel;
+            if (!TryLoadOnlineRelease(out rel)) return "";
+            StringBuilder sb = new StringBuilder();
+            sb.AppendLine("RELEASE_VERSION=" + rel.Version);
+            sb.AppendLine("RELEASE_TAG=" + rel.Tag);
+            sb.AppendLine("RELEASE_REPO=" + rel.Repo);
+            sb.AppendLine("RELEASE_BASE_URL=" + rel.BaseUrl);
+            sb.AppendLine("PAYLOAD_NAME=" + rel.PayloadName);
+            sb.AppendLine("PAYLOAD_SIZE=" + rel.PayloadSize);
+            sb.AppendLine("PAYLOAD_SHA256=" + rel.PayloadSha256);
+            foreach (OnlinePart p in rel.Parts)
+                sb.AppendLine("PART=" + p.Name + "\t" + p.Size + "\t" + p.Sha256);
+            return sb.ToString();
         }
 
         static string GetRequired(Dictionary<string, PayloadEntry> entries, string name)
@@ -1121,13 +1668,35 @@ namespace EnspSetup
             return false;
         }
 
-        static string BuildResumeCommand(string[] originalArgs)
+        static string PrepareResumeExecutable(string installDir)
         {
-            string exe = Assembly.GetExecutingAssembly().Location;
+            try
+            {
+                string current = Path.GetFullPath(Assembly.GetExecutingAssembly().Location);
+                string stable = Path.GetFullPath(Path.Combine(installDir, "wsl", "eNSP-Clone-Setup-Resume.exe"));
+                if (String.Equals(current, stable, StringComparison.OrdinalIgnoreCase)) return stable;
+                Directory.CreateDirectory(Path.GetDirectoryName(stable));
+                string tmp = stable + ".tmp";
+                File.Copy(current, tmp, true);
+                if (File.Exists(stable)) File.Delete(stable);
+                File.Move(tmp, stable);
+                Log("已复制稳定续跑安装器: " + stable + "（原路径被移动或清理后仍可重启续跑）");
+                return stable;
+            }
+            catch (Exception ex)
+            {
+                Log("警告: 复制稳定续跑安装器失败，将使用当前路径: " + ex.Message);
+                return Assembly.GetExecutingAssembly().Location;
+            }
+        }
+
+        static string BuildResumeCommand(string[] originalArgs, string installDir)
+        {
+            string exe = PrepareResumeExecutable(installDir);
             StringBuilder ab = new StringBuilder();
             foreach (string a in originalArgs)
             {
-                if (a == "--resume" || a == "--elevated") continue;
+                if (a == "--resume" || a == "--elevated" || a == "--preflight") continue;
                 if (ab.Length > 0) ab.Append(' ');
                 ab.Append(QuoteArg(a));
             }
@@ -1135,9 +1704,9 @@ namespace EnspSetup
             return QuoteArg(exe) + " " + ab.ToString();
         }
 
-        static bool RegisterResumeAfterReboot(string[] originalArgs)
+        static bool RegisterResumeAfterReboot(string[] originalArgs, string installDir)
         {
-            string cmd = BuildResumeCommand(originalArgs);
+            string cmd = BuildResumeCommand(originalArgs, installDir);
             bool written = false;
             try
             {
@@ -1342,7 +1911,7 @@ namespace EnspSetup
                     }
                     if (rebootPending)
                     {
-                        RegisterResumeAfterReboot(originalArgs);
+                        RegisterResumeAfterReboot(originalArgs, installDir);
                         Log("检测到 Windows 挂起重启；已注册重启后续跑。请重启 Windows，安装器会自动继续。");
                         repairExitCode = 3010;
                         return false;
@@ -1359,7 +1928,7 @@ namespace EnspSetup
                         Log("启用 VirtualMachinePlatform: " + det);
                         if (rr)
                         {
-                            RegisterResumeAfterReboot(originalArgs);
+                            RegisterResumeAfterReboot(originalArgs, installDir);
                             Log("Windows 要求重启后完成虚拟机平台启用；已注册重启后续跑。请重启 Windows。");
                             repairExitCode = 3010;
                             return false;
@@ -1385,7 +1954,7 @@ namespace EnspSetup
                         Log("WSL MSI 安装: " + det);
                         if (rr)
                         {
-                            RegisterResumeAfterReboot(originalArgs);
+                            RegisterResumeAfterReboot(originalArgs, installDir);
                             Log("WSL 安装需要重启 Windows；已注册重启后续跑。请重启 Windows。");
                             repairExitCode = 3010;
                             return false;
@@ -1411,7 +1980,7 @@ namespace EnspSetup
                     {
                         if (IsRebootPending())
                         {
-                            RegisterResumeAfterReboot(originalArgs);
+                            RegisterResumeAfterReboot(originalArgs, installDir);
                             Log("WSL 自动准备后系统仍挂起重启；已注册重启后续跑。请重启 Windows。");
                             repairExitCode = 3010;
                             return false;
@@ -1785,6 +2354,9 @@ namespace EnspSetup
             TryDeleteFile(kernelFile, true);
             TryDeleteFile(Path.Combine(installDir, "wsl", "ensp_install_inside.sh"), true);
             TryDeleteFile(Path.Combine(installDir, "wsl", "backend.tar"), true);
+            TryDeleteFile(Path.Combine(installDir, "wsl", "eNSP-Clone-Setup-Resume.exe"), true);
+            string stateCacheDir = StateGet(st, "download_cache_dir", Path.Combine(installDir, "wsl", "download-cache"));
+            if (!String.IsNullOrEmpty(stateCacheDir)) TryDeleteDir(stateCacheDir, true);
             TryDeleteFile(Path.Combine(installDir, "install.log"), true);
             TryDeleteFile(Path.Combine(installDir, "logs", "wsl-msi-install.log"), true);
             // remove self (uninstaller copy) before empty-directory cleanup
@@ -1848,13 +2420,49 @@ namespace EnspSetup
         static int Main(string[] args)
         {
             Console.OutputEncoding = Encoding.UTF8;
+            try
+            {
+                ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
+                int rc = RunMain(args);
+                // 顶层归一化：40/41 等非约定内部退出码绝不原样透传给用户。
+                if (rc != 0 && rc != 1 && rc != 3010)
+                {
+                    string title = (rc == 40 || rc == 41) ? "子进程/安装器返回非受控错误码 " + rc : "安装器返回非约定错误码 " + rc;
+                    LogDiag("错误", "E-CHILD-EXIT-" + rc, title,
+                        "安装流程捕获到未归一化的返回码 " + rc + "，已停止后续操作。",
+                        "请查看上方错误代码、日志和处理建议；重新运行安装器可继续/回滚。",
+                        "raw_exit_code=" + rc);
+                    return 1;
+                }
+                return rc;
+            }
+            catch (InstallerException iex)
+            {
+                LogDiag("错误", iex.Code, iex.Title, iex.Message, iex.ActionText, iex.Details);
+                Log("安装失败 [" + iex.Code + "]；日志: " + (String.IsNullOrEmpty(LogPath) ? "(控制台输出)" : LogPath));
+                return iex.ExitCode == 3010 ? 3010 : 1;
+            }
+            catch (Exception ex)
+            {
+                LogDiag("错误", "E-UNHANDLED-EXCEPTION", "安装器发生未处理异常，已安全中止",
+                    ex.Message, "安装流程已停止并记录诊断，不会无提示闪退；请保留日志并重新运行或反馈。",
+                    FlattenException(ex));
+                return 1;
+            }
+        }
+
+        static int RunMain(string[] args)
+        {
             string installDir = DefaultRootDir();
             string distro = DEFAULT_DISTRO;
             string imagesDir = "";
             bool dryRun = false, noImages = false, uninstall = false, yes = false, noShortcut = false, preflightOnly = false, resumeMode = false;
             bool upgradeMode = false, deleteUserData = false, restoreWslConfig = true;
+            bool downloadOnly = false, offlineOnly = false, onlineOnly = false, releaseInfoOnly = false;
             string selfTestConfig = "";
             string rollbackFrom = "", wslconfigArg = "", stateFileArg = "", backupDir = "", userDataDirArg = "";
+            string downloadBase = "", cacheDirOverride = "";
+            int retryCount = 5, retryDelayMs = 2000;
             bool installDirSet = false, distroSet = false, wslconfigSet = false, userDataDirSet = false;
             foreach (string a in args)
             {
@@ -1870,6 +2478,14 @@ namespace EnspSetup
                 else if (a == "--delete-user-data") deleteUserData = true;
                 else if (a == "--restore-wslconfig") restoreWslConfig = true;
                 else if (a == "--no-restore-wslconfig") restoreWslConfig = false;
+                else if (a == "--download-only") downloadOnly = true;
+                else if (a == "--offline") offlineOnly = true;
+                else if (a == "--online") onlineOnly = true;
+                else if (a == "--release-info") releaseInfoOnly = true;
+                else if (a.StartsWith("--download-base=")) downloadBase = a.Substring("--download-base=".Length);
+                else if (a.StartsWith("--cache-dir=")) cacheDirOverride = a.Substring("--cache-dir=".Length);
+                else if (a.StartsWith("--retry-count=")) { if (!Int32.TryParse(a.Substring("--retry-count=".Length), out retryCount) || retryCount < 1 || retryCount > 20) throw new InstallerException("E-ARGUMENT", "参数无效", "--retry-count 需要 1 到 20 的整数。", "请检查命令行参数。", a); }
+                else if (a.StartsWith("--retry-delay-ms=")) { if (!Int32.TryParse(a.Substring("--retry-delay-ms=".Length), out retryDelayMs) || retryDelayMs < 0 || retryDelayMs > 60000) throw new InstallerException("E-ARGUMENT", "参数无效", "--retry-delay-ms 需要 0 到 60000 的整数。", "请检查命令行参数。", a); }
                 else if (a.StartsWith("--rollback-from=")) rollbackFrom = a.Substring("--rollback-from=".Length);
                 else if (a.StartsWith("--wslconfig-path=")) { wslconfigArg = a.Substring("--wslconfig-path=".Length); wslconfigSet = true; }
                 else if (a.StartsWith("--state-file=")) stateFileArg = a.Substring("--state-file=".Length);
@@ -1881,16 +2497,34 @@ namespace EnspSetup
                 else if (a.StartsWith("--images-dir=")) imagesDir = a.Substring("--images-dir=".Length);
                 else if (a == "--help" || a == "-h")
                 {
-                    Console.WriteLine("eNSP-Clone 安装器 " + VERSION + "（阶段 4 安全卸载/升级）");
-                    Console.WriteLine("用法: eNSP-Clone-Setup.exe [--dry-run] [--preflight] [--upgrade] [--no-images] [--no-shortcut] [--install-dir=DIR] [--wslconfig-path=FILE]");
+                    Console.WriteLine("eNSP-Clone 安装器 " + VERSION);
+                    Console.WriteLine("用法: eNSP-Clone-Setup.exe [--dry-run] [--preflight] [--download-only] [--offline|--online] [--download-base=URL] [--cache-dir=DIR] [--retry-count=N] [--retry-delay-ms=MS] [--upgrade] [--no-images] [--no-shortcut] [--install-dir=DIR] [--wslconfig-path=FILE]");
+                    Console.WriteLine("      eNSP-Clone-Setup.exe --release-info");
                     Console.WriteLine("      eNSP-Clone-Setup.exe --uninstall --yes [--backup-dir=DIR] [--delete-user-data] [--no-restore-wslconfig] [--state-file=FILE]");
                     Console.WriteLine("      eNSP-Clone-Setup.exe --rollback-from=BACKUP.tar --yes --install-dir=DIR");
                     return 0;
                 }
-                else Fail("未知参数: " + a);
+                else throw new InstallerException("E-ARGUMENT", "未知安装参数", "不支持的参数: " + a, "运行 --help 查看支持的参数。", "");
+            }
+            if (releaseInfoOnly)
+            {
+                string info = GetOnlineReleaseInfo();
+                if (String.IsNullOrEmpty(info))
+                {
+                    Console.WriteLine("NO_EMBEDDED_ONLINE_MANIFEST");
+                    return 1;
+                }
+                Console.Write(info);
+                return 0;
             }
             installDir = Path.GetFullPath(installDir);
-            Directory.CreateDirectory(installDir);
+            try { Directory.CreateDirectory(installDir); }
+            catch (Exception ex)
+            {
+                throw new InstallerException("E-PERMISSIONS", "无法创建安装目录",
+                    "安装目录不可写: " + installDir + " (" + ex.Message + ")",
+                    "请以管理员身份运行安装器，或用 --install-dir 指定有写权限的目录。", FlattenException(ex));
+            }
             LogPath = Path.Combine(installDir, "install.log");
 
             Log("eNSP-Clone 安装器 " + VERSION + (resumeMode ? "（重启后续跑）" : ""));
@@ -1925,12 +2559,68 @@ namespace EnspSetup
             }
 
             string exePath = Assembly.GetExecutingAssembly().Location;
-            string payloadPath;
-            long payloadStart, exeSize;
-            Dictionary<string, PayloadEntry> entries;
+            string payloadPath = "";
+            long payloadStart = 0, exeSize = 0;
+            Dictionary<string, PayloadEntry> entries = null;
+            bool usingOnline = false;
+            // 优先复用内嵌/同目录离线 payload，确保既有离线包和离线验收模式不被破坏。
+            if (!onlineOnly)
+            {
+                try
+                {
+                    entries = ReadManifestFromFile(exePath, out payloadStart, out exeSize);
+                    payloadPath = exePath;
+                }
+                catch (InvalidDataException) { entries = null; }
+                if (entries == null)
+                {
+                    string sibling = Path.Combine(Path.GetDirectoryName(exePath), "eNSP-Clone-Payload.dat");
+                    if (File.Exists(sibling))
+                    {
+                        try
+                        {
+                            entries = ReadManifestFromFile(sibling, out payloadStart, out exeSize);
+                            payloadPath = sibling;
+                        }
+                        catch (Exception ex)
+                        {
+                            throw new InstallerException("E-PAYLOAD-BAD", "离线 Payload 无效",
+                                "同目录 eNSP-Clone-Payload.dat 无法解析: " + ex.Message,
+                                "请删除损坏的同目录 payload，或下载官方在线版 Setup.exe 让其自动下载校验。", FlattenException(ex));
+                        }
+                    }
+                }
+            }
+            if (entries == null)
+            {
+                OnlineRelease probe = null;
+                bool hasOnline = false;
+                if (!offlineOnly) hasOnline = TryLoadOnlineRelease(out probe);
+                if (hasOnline && preflightOnly)
+                {
+                    int preExit2 = 0;
+                    bool pOK2 = PreflightEnvironment(installDir, imagesDir, noImages, true, true, false, "", args, out preExit2);
+                    Log(pOK2 ? "PREFLIGHT_OK" : "PREFLIGHT_FAILED");
+                    return pOK2 ? 0 : 1;
+                }
+                if (hasOnline)
+                {
+                    payloadPath = PrepareOnlinePayload(installDir, downloadBase, retryCount, retryDelayMs, cacheDirOverride);
+                    entries = ReadManifestFromFile(payloadPath, out payloadStart, out exeSize);
+                    usingOnline = true;
+                }
+                else
+                {
+                    try { entries = ReadManifest(exePath, out payloadPath, out payloadStart, out exeSize); }
+                    catch (Exception ex)
+                    {
+                        throw new InstallerException("E-PAYLOAD-MISSING", "找不到安装 Payload",
+                            ex.Message, "请使用官方在线版 Setup.exe 并保持网络畅通，或使用包含本地 Payload 的离线包。", FlattenException(ex));
+                    }
+                }
+            }
             try
             {
-                entries = ReadManifest(exePath, out payloadPath, out payloadStart, out exeSize);
                 List<string> must = new List<string> { ROOTFS_NAME, BACKEND_NAME, KERNEL_NAME, APP_NAME, WSL_MSI_NAME };
                 if (!noImages && String.IsNullOrEmpty(imagesDir))
                 {
@@ -1940,10 +2630,11 @@ namespace EnspSetup
             }
             catch (Exception ex)
             {
-                Fail("安装包校验失败: " + ex.Message);
-                return 1;
+                throw new InstallerException("E-PAYLOAD-BAD", "安装包校验失败", ex.Message,
+                    "请重新下载官方 Setup.exe 及其 Release 分卷。", FlattenException(ex));
             }
-            Log("安装数据源: " + payloadPath + "，大小 " + (exeSize / 1048576) + " MiB，payload 条目 " + entries.Count + " 个，起点 " + payloadStart + (payloadPath == exePath ? "（内嵌）" : "（同目录离线 payload）"));
+            string sourceKind = payloadPath == exePath ? "（内嵌）" : (usingOnline ? "（在线分卷合并缓存）" : "（同目录离线 payload）");
+            Log("安装数据源: " + payloadPath + "，大小 " + (exeSize / 1048576) + " MiB，payload 条目 " + entries.Count + " 个，起点 " + payloadStart + sourceKind);
             FileStream exeFs = File.OpenRead(payloadPath);
             try
             {
@@ -1960,8 +2651,14 @@ namespace EnspSetup
             catch (Exception ex)
             {
                 exeFs.Close();
-                Fail("payload 完整性校验失败: " + ex.Message);
-                return 1;
+                throw new InstallerException("E-PAYLOAD-HASH", "payload 完整性校验失败", ex.Message,
+                    "请删除缓存后重新下载（默认缓存目录: " + (String.IsNullOrEmpty(CachedDownloadDir) ? Path.Combine(installDir, "wsl", "download-cache") : CachedDownloadDir) + "）。", FlattenException(ex));
+            }
+            if (downloadOnly)
+            {
+                exeFs.Close();
+                Log("DOWNLOAD_ONLY_OK：安装数据源完整，校验通过；" + (usingOnline ? "缓存保留在 " + CachedDownloadDir : "使用本地 payload"));
+                return 0;
             }
             if (dryRun)
             {
@@ -1998,6 +2695,13 @@ namespace EnspSetup
             bool installed = false;
             string upgradeBackup = "";
             string wslconfigPath = wslconfigSet ? wslconfigArg : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".wslconfig");
+            bool wslConfigExistedBefore = false;
+            bool configChanged = false;
+            string configShaAfterWrite = "";
+            string stateFile = Path.Combine(wslDir, "install-state.ini");
+            string uninstallerExe = Path.Combine(appDir, "eNSP-Clone-Uninstall.exe");
+            string uninstallerPs1 = Path.Combine(appDir, "eNSP-Clone-Uninstall.ps1");
+            string shortcutDesktop = "", shortcutStart = "";
             List<string> tempImageFiles = new List<string>();
             try
             {
@@ -2058,10 +2762,11 @@ namespace EnspSetup
 
                 Log("[2/7] 备份并合并 .wslconfig（全局设置，影响该用户所有 WSL2 发行版）");
                 Log("WSL 内存上限: memory=" + RecommendedWslMemory() + "（16GB 及以上固定 8GB，低内存机器按物理内存自动减半）");
-                bool wslConfigExistedBefore = File.Exists(wslconfigPath);
-                bool changed = MergeWslConfig(wslconfigPath, kernelPath, installDir, out configBackup);
-                if (changed)
+                wslConfigExistedBefore = File.Exists(wslconfigPath);
+                configChanged = MergeWslConfig(wslconfigPath, kernelPath, installDir, out configBackup);
+                if (configChanged)
                 {
+                    configShaAfterWrite = File.Exists(wslconfigPath) ? GetFileSha256(wslconfigPath) : "";
                     Log("已更新 " + wslconfigPath + (configBackup.Length > 0 ? "；备份: " + configBackup : "（新文件）"));
                     Log("提示: 若已有 WSL 发行版在运行，新的 kernel/nestedVirtualization 需要重启 WSL 后生效；安装器不会自动关闭其他发行版。");
                 }
@@ -2156,7 +2861,6 @@ namespace EnspSetup
                 }
 
                 Log("[7/7] 完成安装收尾（快捷方式、卸载入口、安装状态）");
-                string shortcutDesktop = "", shortcutStart = "";
                 if (!noShortcut)
                 {
                     string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
@@ -2176,8 +2880,6 @@ namespace EnspSetup
                     }
                     catch (Exception ex2) { Log("创建开始菜单快捷方式失败（不影响使用）: " + ex2.Message); }
                 }
-                string uninstallerExe = Path.Combine(appDir, "eNSP-Clone-Uninstall.exe");
-                string uninstallerPs1 = Path.Combine(appDir, "eNSP-Clone-Uninstall.ps1");
                 try
                 {
                     File.Copy(Assembly.GetExecutingAssembly().Location, uninstallerExe, true);
@@ -2188,7 +2890,6 @@ namespace EnspSetup
                 {
                     throw new Exception("部署卸载器失败: " + ex2.Message);
                 }
-                string stateFile = Path.Combine(wslDir, "install-state.ini");
                 string wslSha = File.Exists(wslconfigPath) ? GetFileSha256(wslconfigPath) : "";
                 string prevBackup = "", prevRollback = "", prevWslCreated = "";
                 if (File.Exists(stateFile))
@@ -2227,12 +2928,16 @@ namespace EnspSetup
                 stateKv["shortcut_desktop"] = shortcutDesktop;
                 stateKv["shortcut_startmenu"] = shortcutStart;
                 stateKv["rollback_backup"] = upgradeBackup;
+                stateKv["download_cache_dir"] = CachedDownloadDir ?? "";
                 stateKv["installed_at"] = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
                 WriteInstallState(stateFile, stateKv);
                 RegisterUninstallEntry(installDir, appExe, uninstallerExe, uninstallerPs1, stateFile);
                 if (upgradeBackup.Length > 0) Log("升级回滚备份保留在: " + upgradeBackup + "（可用 --rollback-from= 恢复；卸载时会清理）");
                 try { if (File.Exists(backendTar)) File.Delete(backendTar); } catch { }
                 ClearResumeAfterReboot();
+                try { exeFs.Close(); } catch { }
+                TryDeleteFile(Path.Combine(wslDir, "eNSP-Clone-Setup-Resume.exe"), false);
+                if (!String.IsNullOrEmpty(CachedDownloadDir)) CleanupDownloadCache(CachedDownloadDir, false);
                 RunWsl("--terminate " + QuoteArg(distro), 30000, false);
                 Log("安装完成。");
                 Log("程序入口: " + appExe);
@@ -2247,12 +2952,15 @@ namespace EnspSetup
             }
             catch (Exception ex)
             {
-                Log("安装失败: " + ex.Message);
+                String code = ex is InstallerException ? ((InstallerException)ex).Code : "E-INSTALL-FAILED";
+                String action = ex is InstallerException ? ((InstallerException)ex).ActionText : "已中止并回滚本次安装改动；请查看日志后重试。";
+                LogDiag("错误", code, "安装失败，开始回滚", ex.Message, action, FlattenException(ex));
                 if (installed)
                 {
                     Log("尝试清理未完成安装的发行版 " + distro + " ...");
                     RunWsl("--terminate " + QuoteArg(distro), 20000, false);
-                    RunWsl("--unregister " + QuoteArg(distro), 120000, false);
+                    ProcResult unreg = RunWsl("--unregister " + QuoteArg(distro), 120000, false);
+                    if (unreg.Code != 0) Log("警告: 清理未完成发行版失败: " + (unreg.Err ?? "").Trim());
                 }
                 if (!String.IsNullOrEmpty(upgradeBackup) && File.Exists(upgradeBackup) && !DistroExists(distro))
                 {
@@ -2262,6 +2970,42 @@ namespace EnspSetup
                     if (rr.Code == 0) Log("旧发行版已从备份恢复成功");
                     else Log("警告：旧发行版自动恢复失败，备份仍保留在 " + upgradeBackup + "；可运行 --rollback-from=" + upgradeBackup + " 手动恢复");
                 }
+                if (configChanged)
+                {
+                    try
+                    {
+                        string curSha = File.Exists(wslconfigPath) ? GetFileSha256(wslconfigPath) : "";
+                        if ((configShaAfterWrite.Length == 0 && !File.Exists(wslconfigPath)) || (configShaAfterWrite.Length > 0 && String.Equals(curSha, configShaAfterWrite, StringComparison.OrdinalIgnoreCase)))
+                        {
+                            if (wslConfigExistedBefore && !String.IsNullOrEmpty(configBackup) && File.Exists(configBackup))
+                            {
+                                File.Copy(configBackup, wslconfigPath, true);
+                                Log("安装失败，已回滚 .wslconfig 到安装前内容（备份 " + configBackup + "）");
+                            }
+                            else if (!wslConfigExistedBefore)
+                            {
+                                if (File.Exists(wslconfigPath)) File.Delete(wslconfigPath);
+                                Log("安装失败，已删除本次新建的 .wslconfig");
+                            }
+                        }
+                        else Log("警告: .wslconfig 已被用户或其他程序修改，保留当前内容；安装前备份: " + configBackup);
+                    }
+                    catch (Exception rex) { Log("警告: 回滚 .wslconfig 失败: " + rex.Message + "；备份保留: " + configBackup); }
+                }
+                if (String.IsNullOrEmpty(upgradeBackup) && !upgradeMode)
+                {
+                    // 全新安装失败且未进入升级分支：清理本次可能已写入的壳文件/快捷方式/卸载入口，保留下载缓存以便重试。
+                    TryDeleteFile(stateFile, false);
+                    TryDeleteFile(uninstallerExe, false);
+                    TryDeleteFile(uninstallerPs1, false);
+                    if (!String.IsNullOrEmpty(shortcutDesktop)) TryDeleteFile(shortcutDesktop, false);
+                    if (!String.IsNullOrEmpty(shortcutStart)) TryDeleteFile(shortcutStart, false);
+                    TryDeleteFile(appExe, false);
+                    TryDeleteFile(insideScript, false);
+                    TryDeleteFile(backendTar, false);
+                    UnregisterUninstallEntry();
+                }
+                Log("安装失败回滚完成；已完整校验的下载缓存保留用于重试" + (String.IsNullOrEmpty(CachedDownloadDir) ? "" : ": " + CachedDownloadDir));
                 return 1;
             }
             finally

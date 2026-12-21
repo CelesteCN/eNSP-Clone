@@ -1,6 +1,6 @@
 # 发布流程 / Releasing
 
-本文面向维护者，说明 eNSP Clone 发布前检查、产物验证、许可证合规与公开发布边界。项目源码已公开于 [GitHub 仓库](https://github.com/CelesteCN/eNSP-Clone)，当前仅公开源码；正式二进制发布仍在准备中：最终二进制发布决定、pyte LGPL 合规意见、干净 Windows 11 安装/卸载回归与外部设备证据缺口由项目负责人确认，维护者不得自行签收未验证项。
+本文面向维护者，说明 eNSP Clone 发布前检查、产物验证、许可证合规与公开发布边界。项目源码已公开于 [GitHub 仓库](https://github.com/CelesteCN/eNSP-Clone)；1.0.0 官方发布渠道为 GitHub Releases（Git 源码仓库只保存源码，不存放 Payload/分卷或 exe）。LGPL-3.0 合规已由项目负责人确认（2026-12-20）；外部设备证据缺口与未验证项仍按既有治理记录如实披露，维护者不得自行签收未验证项。
 
 ## 1. 基本原则
 
@@ -45,7 +45,50 @@ python3 tools/verify_release_artifacts.py --desktop-exe desktop/dist/eNSP-Clone.
 - 程序内“工具 → 许可证与第三方声明...”应显示完整文件列表与底部“导出全部（含 pyte 源码）...”“关闭”按钮；发布前建议实际打开对话框确认布局与导出按钮可见。
 - 修改 pyte 时，保留未修改源码与许可证，并按 [`THIRD_PARTY_LICENSES/README.md`](THIRD_PARTY_LICENSES/README.md) 使用 `ENSP_PYTE_SOURCE` 重新构建。
 
-## 4. 构建并验证离线安装包
+## 4. 构建并验证 GitHub Releases 在线发布资产
+
+1.0.0 官方渠道为 GitHub Releases：Git 源码仓库只保存源码，不提交 Payload、分卷或 exe；全部二进制作为同一个 Release 的附件上传。用户只需下载并运行 `eNSP-Clone-Setup.exe`，安装器内嵌在线发布清单，会从固定 Release URL 自动下载、校验、合并并安装分卷。
+
+在线发布资产由 `installer/build_github_release_assets.py` 生成（输入为已验证的源 Payload，例如 `dist/release-1.0.0/eNSP-Clone-Payload.dat`）：
+
+```bash
+python installer/build_github_release_assets.py \
+  --source-payload dist/release-1.0.0/eNSP-Clone-Payload.dat \
+  --out-dir dist/github-release-1.0.0
+```
+
+脚本会：
+- 只提取 11 个正式条目并按规范顺序连续重打包，自动剔除旧 Payload 中未被引用的重复/遗留字节（旧 exe 空洞）；
+- 将 Payload 拆成 3 个 `< 2 GiB` 分卷（默认每卷 1900 MiB），每卷计算 SHA-256，并计算完整 Payload SHA-256；
+- 用系统 .NET Framework 4.x `csc.exe` 编译带内嵌发布清单的 `eNSP-Clone-Setup.exe`；清单包含 release tag、分卷名称/大小/SHA-256 与完整 Payload SHA-256；
+- 生成 `manifest.json`、`SHA256SUMS.txt`、`安装说明.txt`、`LICENSE`、`THIRD_PARTY_NOTICES.md`、`THIRD_PARTY_LICENSES.zip`。
+
+Release 附件集合（SHA-256 覆盖除 `SHA256SUMS.txt` 自身外的全部附件）：
+
+- `eNSP-Clone-Setup.exe`（在线引导安装器）
+- `eNSP-Clone-Payload.part001`、`part002`、`part003`（每个必须严格小于 2 GiB / 2,147,483,648 字节）
+- `manifest.json`、`SHA256SUMS.txt`
+- `LICENSE`、`THIRD_PARTY_NOTICES.md`、`THIRD_PARTY_LICENSES.zip`、`安装说明.txt`
+
+验证命令：
+
+```bash
+python installer/test_online_installer.py
+python tools/verify_github_release.py --release-dir dist/github-release-1.0.0
+```
+
+`installer/test_online_installer.py` 使用合成小 Payload 与本地 HTTP Range 测试服务器覆盖：正常下载合并、跨进程断点续传、HTTP 500 重试、302 重定向、404 快速失败、分卷哈希损坏重下、ETag 变化从头重下、磁盘空间不足在联网前报 `E-DISK-SPACE`、离线同目录 Payload 优先、非环回 HTTP 拒绝、原始返回码 40/41 归一化与未知参数诊断。`tools/verify_github_release.py` 校验附件集合、SHA256SUMS、分卷小于 2 GiB、分卷合并后的完整 Payload/内部条目/SHA-256、`eNSP-Clone.exe` 为已验证冻结哈希、`Setup.exe --release-info` 与 manifest 一致、许可证包逐字节一致。
+
+新增安装器行为（`installer/ensp_setup.cs`）：
+- 默认在线模式：内嵌清单 + GitHub Release 下载 + HTTP Range 断点续传（ETag/If-Range）+ 自动重试 + 分卷/整包 SHA-256 校验 + 下载前/中/合并前磁盘空间检查；同目录存在离线 Payload 或 `--offline` 时保持原离线行为。
+- 统一错误处理：顶层捕获所有异常与未归一化子进程返回码（包括 40、41），输出结构化 `E-*` 错误码、中文原因、处理建议和日志路径；退出码约定 `0`/`3010`/`1`。
+- 重启续跑：把 Setup.exe 复制到安装目录 `wsl\eNSP-Clone-Setup-Resume.exe` 后注册 RunOnce，已校验 Payload 缓存可直接复用；安装成功清理缓存与续跑副本。
+- 失败回滚：清理未完成发行版、快捷方式、卸载入口/状态文件，恢复 `.wslconfig` 安装前内容或删除本次新建文件；升级失败恢复旧发行版备份；完整校验的下载缓存保留用于重试，卸载时清理。
+
+发布前回归：需在干净 Windows 11 x64（无 WSL 功能）验证真实 UAC、启用功能、重启续跑、在线下载/续传、安装、后端自检、设备启停、许可证导出和卸载；`--dry-run` 不能替代真实安装回归。
+
+## 4.1 构建并验证旧版离线安装包（兼容保留）
+
 
 离线交付物由 `installer/build_payload.py`（或 `installer/patch_payload.py` 更新桌面 exe 条目）生成 payload，再由 `installer/build_offline_zip.py` 生成单一离线 ZIP。离线 ZIP 顶层必须包含：
 
