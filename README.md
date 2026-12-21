@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="desktop/assets/app_icon.png" width="140" height="140" alt="eNSP Clone 应用图标">
+</p>
+
 # eNSP Clone
 
 面向 Windows 的独立网络仿真实验桌面项目（可通过 GitHub Releases 在线安装器一键安装，也可从源码构建；从源码直接运行仍需 WSL2/Linux 后端环境，详见“系统要求”）：在本地拓扑画布中放置设备、启动设备控制台、配置 VRP 风格的命令行，并用较低的资源开销完成网络实验。项目由 Tkinter 桌面端、FastAPI 后端、Docker 设备编排、软件交换机/命令树模拟与可选的 QEMU/KVM 真实镜像运行时组成。
