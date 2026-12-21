@@ -8,17 +8,22 @@
 from __future__ import annotations
 
 import argparse
+import ctypes
 import hashlib
 import io
 import json
 import os
+import struct
 import subprocess
 import sys
 import zipfile
+from ctypes import wintypes
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 MAGIC = b"ENSPPK1\x00"
+EXPECTED_VERSION = "1.0.0.0"
+EXPECTED_DESKTOP_SHA256 = "466e8b4213edecf28016522fddcd5bc62fefa5ba37753b4a6d01b9c6687ad169"
 EXPECTED_ASSETS = {
     "LICENSE",
     "THIRD_PARTY_LICENSES.zip",
@@ -45,6 +50,47 @@ EXPECTED_ENTRIES = [
     "images/ensp-svrp_1.0.0.tar",
 ]
 MAX_ASSET = 2 * 1024 * 1024 * 1024
+
+
+def win_file_version(path: Path):
+    """用 Windows 版本 API 读取 VS_FIXEDFILEINFO 的 FileVersion。"""
+    if os.name != "nt":
+        return None
+    try:
+        v = ctypes.windll.version
+        v.GetFileVersionInfoSizeW.argtypes = [wintypes.LPCWSTR, ctypes.POINTER(wintypes.DWORD)]
+        v.GetFileVersionInfoSizeW.restype = wintypes.DWORD
+        v.GetFileVersionInfoW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p]
+        v.GetFileVersionInfoW.restype = wintypes.BOOL
+        v.VerQueryValueW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR,
+                                     ctypes.POINTER(ctypes.c_void_p), ctypes.POINTER(wintypes.UINT)]
+        v.VerQueryValueW.restype = wintypes.BOOL
+        dummy = wintypes.DWORD()
+        size = v.GetFileVersionInfoSizeW(str(path), ctypes.byref(dummy))
+        if not size:
+            return None
+        buf = ctypes.create_string_buffer(size)
+        if not v.GetFileVersionInfoW(str(path), 0, size, buf):
+            return None
+        ptr = ctypes.c_void_p()
+        length = wintypes.UINT()
+        if not v.VerQueryValueW(ctypes.cast(buf, ctypes.c_void_p), "\\",
+                                ctypes.byref(ptr), ctypes.byref(length)):
+            return None
+        data = ctypes.string_at(ptr, 52)
+        _sig, _struct, fv_ms, fv_ls = struct.unpack_from("<IIII", data, 0)
+        return "%d.%d.%d.%d" % (fv_ms >> 16, fv_ms & 0xffff, fv_ls >> 16, fv_ls & 0xffff)
+    except Exception:
+        return None
+
+
+def win_icon_count(path: Path):
+    if os.name != "nt":
+        return None
+    try:
+        return int(ctypes.windll.shell32.ExtractIconExW(str(path), -1, None, None, 0))
+    except Exception:
+        return 0
 
 
 def sha256_file(path: Path) -> str:
@@ -199,6 +245,12 @@ def verify_release(release_dir: Path, repo_root: Path, run_setup_info: bool = Tr
             errors.append("manifest installer.sha256 不一致")
         if inst.get("version") != manifest.get("version"):
             errors.append("manifest installer.version 不一致")
+        if os.name == "nt":
+            if win_file_version(setup) != EXPECTED_VERSION:
+                errors.append("Setup.exe 版本资源不是 %s: %r" %
+                              (EXPECTED_VERSION, win_file_version(setup)))
+            if (win_icon_count(setup) or 0) < 1:
+                errors.append("Setup.exe 缺少图标资源")
 
     parts_meta = manifest.get("parts", [])
     part_paths = [release_dir / p.get("name", "") for p in parts_meta]
@@ -310,11 +362,18 @@ def verify_release(release_dir: Path, repo_root: Path, run_setup_info: bool = Tr
                                 errors.append("manifest desktop_sha256 不一致")
                         if contiguous != data_size:
                             errors.append("内部条目总大小与数据区不一致")
-                        if payload_meta.get("desktop_sha256") != "31826ced9696d46c4d686836d5e035593e864ceb3d33742acdbcc620024391e8":
+                        if payload_meta.get("desktop_sha256") != EXPECTED_DESKTOP_SHA256:
                             errors.append("正式 eNSP-Clone.exe SHA-256 与已验证冻结产物不一致")
                         desktop_repo = repo_root / "desktop" / "dist" / "eNSP-Clone.exe"
-                        if desktop_repo.is_file() and sha256_file(desktop_repo) != payload_meta.get("desktop_sha256"):
-                            errors.append("仓库 desktop/dist/eNSP-Clone.exe 与发布 Payload 内正式 exe 不一致")
+                        if desktop_repo.is_file():
+                            if sha256_file(desktop_repo) != payload_meta.get("desktop_sha256"):
+                                errors.append("仓库 desktop/dist/eNSP-Clone.exe 与发布 Payload 内正式 exe 不一致")
+                            if os.name == "nt":
+                                if win_file_version(desktop_repo) != EXPECTED_VERSION:
+                                    errors.append("桌面 exe 版本资源不是 %s: %r" %
+                                                  (EXPECTED_VERSION, win_file_version(desktop_repo)))
+                                if (win_icon_count(desktop_repo) or 0) < 1:
+                                    errors.append("桌面 exe 缺少图标资源")
         finally:
             reader.close()
 

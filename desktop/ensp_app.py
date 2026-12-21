@@ -881,6 +881,12 @@ class App(tk.Tk):
         super().__init__()
         self.settings = load_settings()
         self.title("eNSP 克隆 - 新建拓扑")
+        try:
+            app_icon = ASSETS / "app_icon.ico"
+            if app_icon.is_file():
+                self.iconbitmap(default=str(app_icon))
+        except Exception:
+            pass
         self._closing = False
         self._close_done = None
         self.protocol("WM_DELETE_WINDOW", self._on_app_close)

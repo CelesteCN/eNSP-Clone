@@ -51,6 +51,8 @@ exe = EXE(
     a.datas,
     [],
     name='eNSP-Clone',
+    icon=os.path.join(_HERE, 'assets', 'app_icon.ico'),
+    version=os.path.join(_HERE, 'version_info.txt'),
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,

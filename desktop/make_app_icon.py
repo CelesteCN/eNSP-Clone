@@ -1,7 +1,7 @@
 """eNSP Clone 应用图标：深墨蓝圆角底，拓扑连线构成的字母 e 与中心活动节点。
 
 沿用桌面界面的墨蓝/白/活动蓝配色，不使用渐变、光晕、紫粉或闪光符号。
-按 4 倍超采样绘制并缩小到 512×512，透明圆角，适用于 README 与程序图标。
+按 4 倍超采样绘制并缩小到 512×512 透明圆角 PNG，并导出多尺寸 Windows .ico。
 """
 from pathlib import Path
 
@@ -55,7 +55,13 @@ def build():
     return img.resize((SIZE, SIZE), Image.Resampling.LANCZOS)
 
 
+ICO_SIZES = [(16, 16), (24, 24), (32, 32), (48, 48), (64, 64),
+             (128, 128), (256, 256)]
+
+
 if __name__ == "__main__":
     icon = build()
     icon.save(OUT / "app_icon.png")
+    icon.save(OUT / "app_icon.ico", format="ICO", sizes=ICO_SIZES)
     print("wrote", OUT / "app_icon.png", icon.size)
+    print("wrote", OUT / "app_icon.ico", "sizes=" + ",".join("%d" % s[0] for s in ICO_SIZES))
