@@ -8,9 +8,27 @@
 
 # eNSP Clone
 
+<p align="center">
+  <a href="https://github.com/CelesteCN/eNSP-Clone/actions/workflows/ci.yml"><img src="https://github.com/CelesteCN/eNSP-Clone/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/CelesteCN/eNSP-Clone/releases/latest"><img src="https://img.shields.io/github/v/release/CelesteCN/eNSP-Clone" alt="Release"></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
+</p>
+
 面向 Windows 的独立网络仿真实验桌面项目（可通过 GitHub Releases 在线安装器一键安装，也可从源码构建；从源码直接运行仍需 WSL2/Linux 后端环境，详见“系统要求”）：在本地拓扑画布中放置设备、启动设备控制台、配置 VRP 风格的命令行，并用较低的资源开销完成网络实验。项目由 Tkinter 桌面端、FastAPI 后端、Docker 设备编排、软件交换机/命令树模拟与可选的 QEMU/KVM 真实镜像运行时组成。
 
 > **非官方声明**：本项目是独立开源项目，与华为技术有限公司及其关联公司无任何关联，未获其赞助、授权或认可。eNSP、VRP、Huawei 等名称、商标和产品归各自权利人所有，本文提及仅用于说明兼容对象。本项目不包含、不提供任何厂商固件、设备镜像、专有文档或绕过授权的工具。
+
+## 文档
+
+- [快速开始](docs/QUICKSTART.md)：安装、从源码运行、测试
+- [常见问题 FAQ](docs/FAQ.md)
+- [架构说明](docs/ARCHITECTURE.md)
+- [变更记录](CHANGELOG.md)
+- [设备兼容性证据标准](docs/DEVICE_COMPATIBILITY_EVIDENCE_STANDARD.md)
+
+## 界面预览
+
+![eNSP Clone 拓扑画布：左侧设备货架，画布上为路由器 / 交换机 / AC / AP / STA 拓扑](docs/screenshots/topology-canvas.png)
 
 ## 当前状态
 

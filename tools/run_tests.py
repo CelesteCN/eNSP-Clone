@@ -114,6 +114,14 @@ def main(argv=None):
 
     # 2) 通用仓库检查（不依赖私有证据）
     run_step("dependency boundary", [sys.executable, str(ROOT / "tools" / "check_dependency_boundary.py")])
+    # 2.1) 后端公开冒烟（demo 模式，不依赖 Docker / 私有数据；需要 clone 依赖）
+    backend_smoke = ROOT / "clone" / "tests" / "test_backend_smoke.py"
+    if backend_smoke.is_file():
+        if _has_module(sys.executable, "fastapi"):
+            run_step("backend smoke", [sys.executable, str(backend_smoke)])
+        else:
+            skipped.append("backend smoke（缺少 fastapi，安装 clone/requirements.lock.txt 后运行）")
+            print("== backend smoke\n   skip: 缺少 fastapi")
     encoding_test = ROOT / "tools" / "test_run_tests_encoding.py"
     if encoding_test.is_file():
         run_step("test runner encoding test", [sys.executable, str(encoding_test)])
