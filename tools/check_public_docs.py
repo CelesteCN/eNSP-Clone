@@ -26,6 +26,10 @@ PUBLIC_DOCS = [
     "THIRD_PARTY_LICENSES/README.md",
     "desktop/assets/README.md",
     "docs/DEVICE_COMPATIBILITY_EVIDENCE_STANDARD.md",
+    "docs/QUICKSTART.md",
+    "docs/FAQ.md",
+    "docs/ARCHITECTURE.md",
+    "CHANGELOG.md",
     ".github/PULL_REQUEST_TEMPLATE.md",
 ]
 

@@ -10,6 +10,7 @@
 支持 ? 补全、视图跳转（user/system/interface）、参数位、错误提示。
 """
 
+import socket
 import socketserver
 import threading
 

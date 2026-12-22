@@ -8,9 +8,27 @@
 
 # eNSP Clone
 
+<p align="center">
+  <a href="https://github.com/CelesteCN/eNSP-Clone/actions/workflows/ci.yml"><img src="https://github.com/CelesteCN/eNSP-Clone/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/CelesteCN/eNSP-Clone/releases/latest"><img src="https://img.shields.io/github/v/release/CelesteCN/eNSP-Clone" alt="Release"></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
+</p>
+
 An independent network simulation lab desktop project for Windows (installable in one step via the GitHub Releases online installer, or buildable from source; running directly from source still requires a WSL2/Linux backend environment, see "System Requirements"): place devices on a local topology canvas, open device consoles, configure VRP-style command lines, and complete network labs with low resource overhead. The project consists of a Tkinter desktop app, a FastAPI backend, Docker device orchestration, software switch/command-tree simulation, and an optional QEMU/KVM real-image runtime.
 
 > **Unofficial statement**: This project is an independent open-source project and is not affiliated with, sponsored by, authorized by, or endorsed by Huawei Technologies Co., Ltd. or its affiliates. Names, trademarks, and products such as eNSP, VRP, and Huawei belong to their respective owners and are mentioned here only to describe compatibility targets. This project does not include or provide any vendor firmware, device images, proprietary documentation, or tools that bypass authorization.
+
+## Documentation
+
+- [Quick Start](docs/QUICKSTART.md): installation, running from source, and testing
+- [FAQ](docs/FAQ.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Changelog](CHANGELOG.md)
+- [Device Compatibility Evidence Standard](docs/DEVICE_COMPATIBILITY_EVIDENCE_STANDARD.md)
+
+## Screenshot
+
+![eNSP Clone topology canvas: device shelf on the left, router / switch / AC / AP / STA topology on the canvas](docs/screenshots/topology-canvas.png)
 
 ## Current Status
 
