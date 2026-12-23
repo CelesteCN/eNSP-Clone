@@ -1,0 +1,4 @@
+<AC6508>display wlan all
+                     ^
+Error: Unrecognized command found at '^' position.
+<AC6508>

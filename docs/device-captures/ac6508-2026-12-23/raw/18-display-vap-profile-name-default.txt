@@ -1,0 +1,26 @@
+<AC6508>display vap-profile name default
+--------------------------------------------------------------------------------
+Profile ID                                      : 0
+Service mode                                    : enable
+Type                                            : service
+Forward mode                                    : direct-forward
+mDNS centralized control                        : disable
+DHCP centralized control                        : disable
+Offline management                              : disable
+Service VLAN ID                                 : 1
+Service VLAN Pool                               : -
+Permit VLAN ID                                  : -
+Auto off service switch                         : disable
+Auto off starttime                              : -
+Auto off endtime                                : -
+Auto off time-range                             :
+STA access mode                                 : disable
+STA blacklist profile                           :
+STA whitelist profile                           :
+VLAN mobility group                             : 1
+Band steer                                      : enable
+Sta network detect                              : enable
+Learn client IPv4 address                       : enable
+Learn client DHCP strict                        : disable
+Learn client DHCP blacklist                     : disable
+<AC6508>

@@ -1,0 +1,206 @@
+{
+  "schema": 1,
+  "capture_id": "ac6508-2026-12-23",
+  "device": {
+    "model": "AC6508",
+    "software": "VRP (R) software, Version 5.170 (AC6508 V200R022C00SPC100)",
+    "sdram_mb": 4096,
+    "flash_mb": 1024
+  },
+  "capture_date": "2026-12-23",
+  "capture_time_local": "12:24-13:24 +08:00",
+  "access": "Serial console COM3, 9600 8N1; read-only queries and view/help lookups only",
+  "state": "Default/unconfigured state; 0 APs, 0 VAPs, 0 stations; ended at <AC6508> user view",
+  "safety": "No configuration writes, save, reset, reboot, upgrade, or firmware/image access",
+  "privacy": "No IP addresses, MAC addresses, credentials, serial numbers, or organization identifiers; device masks PSK fields as ******",
+  "evidence_scope": "Real-device read-only CLI capture for output-format reference; not a complete compatibility acceptance",
+  "not_captured": [
+    "display vap-profile all: command input lost leading characters on serial console, no valid echo saved",
+    "display ap-type all: available (paginated, Total: 137), not saved in full",
+    "display wlan all / display wlan 1: unsupported on AC6508 V200R022C00SPC100, error echoes saved"
+  ],
+  "files": [
+    {
+      "file": "raw/01-display-version.txt",
+      "command": "display version (first capture; starts mid prior output)",
+      "bytes": 598,
+      "sha256": "26260bf3bb7c06c6e4d69c6857f80a9a84909f6482f01e8ec3c032a0bbff5180",
+      "line_endings": "CRLF"
+    },
+    {
+      "file": "raw/02-display-device.txt",
+      "command": "display device",
+      "bytes": 305,
+      "sha256": "88b3d2dd312f46191a4fe439e75faf7d19e27188ef415d4708fb901cc9f085f3",
+      "line_endings": "CRLF"
+    },
+    {
+      "file": "raw/03a-display-interface-brief.txt",
+      "command": "display interface brief (page segment 1)",
+      "bytes": 695,
+      "sha256": "f59fcb4a4b7a2a95f04db061059e7e879f6b1b59ed15b66c2e278a630f116a9a",
+      "line_endings": "CRLF"
+    },
+    {
+      "file": "raw/03b-display-interface-brief.txt",
+      "command": "display interface brief (page segment 2)",
+      "bytes": 463,
+      "sha256": "4dcff341964a1da2f9fd0de0dfe50a8c5e75af7f7d138e7d99e946ee807a32a0",
+      "line_endings": "CRLF"
+    },
+    {
+      "file": "raw/03c-display-interface-brief.txt",
+      "command": "display interface brief (page segment 3)",
+      "bytes": 330,
+      "sha256": "b9f91dcbf871f53bc70a191151ddbfb4f166e3dbdc9cba9374c7d051b04b3e8e",
+      "line_endings": "CRLF"
+    },
+    {
+      "file": "raw/04-display-ap-all.txt",
+      "command": "display ap all",
+      "bytes": 384,
+      "sha256": "d5f84cc605417ae8b3e53ed006a81dd4e95b058f8134f0f151300c5372159078",
+      "line_endings": "CRLF"
+    },
+    {
+      "file": "raw/05-display-vap-all.txt",
+      "command": "display vap all",
+      "bytes": 421,
+      "sha256": "fe6a187ec68c97a5650d1a1a127d4ef2ec16570a2ff7efd318aed921942363d5",
+      "line_endings": "CRLF"
+    },
+    {
+      "file": "raw/06-display-station-all.txt",
+      "command": "display station all",
+      "bytes": 622,
+      "sha256": "e2a01305514fced431f025256c82f34406884f9ee50660c03d61d12ad8b13007",
+      "line_endings": "CRLF"
+    },
+    {
+      "file": "raw/07a-display-capwap-configuration.txt",
+      "command": "display capwap configuration (page segment 2)",
+      "bytes": 1103,
+      "sha256": "8ecc51c4445057c411700ae2b6344f8e119595e21dc312591679775f05df2a12",
+      "line_endings": "CRLF"
+    },
+    {
+      "file": "raw/07b-display-capwap-configuration.txt",
+      "command": "display capwap configuration (page segment 1)",
+      "bytes": 1038,
+      "sha256": "f15cc925fe262b72234559ec4eae1a7f7e0d635b018b5036f33612fcae3f0c0d",
+      "line_endings": "CRLF"
+    },
+    {
+      "file": "raw/08-wlan-ap-auth-mode-help.txt",
+      "command": "wlan view: ap auth-mode ? (help output)",
+      "bytes": 172,
+      "sha256": "3fec36b46e12249d21d231a0fa4b458c8672366f0c13beb9cb2de8dd56b71dab",
+      "line_endings": "CRLF"
+    },
+    {
+      "file": "raw/09-display-current-configuration.txt",
+      "command": "display current-configuration (default state)",
+      "bytes": 847,
+      "sha256": "8f7c8dff7ac2433c98e6dde653dc45b24da9267df0149e538c9d187bdfb64a99",
+      "line_endings": "CRLF"
+    },
+    {
+      "file": "raw/10-display-radio-all.txt",
+      "command": "display radio all",
+      "bytes": 675,
+      "sha256": "ed3f6d5866dea31f5d65d6d785d0a3727f3e5c1ba7164ba59532395c74b0bcc8",
+      "line_endings": "CRLF"
+    },
+    {
+      "file": "raw/11-display-port-vlan.txt",
+      "command": "display port vlan",
+      "bytes": 947,
+      "sha256": "790f4bdd695fe6ece8a23f9b42468f08a736c1c3d9fec787520a3ec815ff2076",
+      "line_endings": "CRLF"
+    },
+    {
+      "file": "raw/12-display-vlan.txt",
+      "command": "display vlan",
+      "bytes": 353,
+      "sha256": "19d6171e4a73a5d848365513906732864252bd389e22e303cef2f7eca4124d1d",
+      "line_endings": "CRLF"
+    },
+    {
+      "file": "raw/13-display-ip-pool.txt",
+      "command": "display ip pool",
+      "bytes": 191,
+      "sha256": "9476c71519d1b50200d276d466512d6ea71a9d4440b131666c7d1020a639e2c2",
+      "line_endings": "CRLF"
+    },
+    {
+      "file": "raw/14-display-wlan-all-unsupported.txt",
+      "command": "display wlan all (unsupported on this device)",
+      "bytes": 112,
+      "sha256": "5d586c11c6be34eb86a08b55139504c864d9148c88de37c7289a285ad5e3e618",
+      "line_endings": "CRLF"
+    },
+    {
+      "file": "raw/15-display-wlan-1-unsupported.txt",
+      "command": "display wlan 1 (unsupported on this device)",
+      "bytes": 110,
+      "sha256": "bb1c3984666f070e6f44bf2ec6770766df9d4dbed106271ee65135a16feaf29c",
+      "line_endings": "CRLF"
+    },
+    {
+      "file": "raw/16-display-ap-group-all.txt",
+      "command": "display ap-group all",
+      "bytes": 397,
+      "sha256": "848fca7b80ccf2149b28e4f6fb36c68d901773971d6b5b1de2130114ab268af7",
+      "line_endings": "CRLF"
+    },
+    {
+      "file": "raw/17-display-ap-all-session2.txt",
+      "command": "display ap all (repeat capture)",
+      "bytes": 384,
+      "sha256": "d5f84cc605417ae8b3e53ed006a81dd4e95b058f8134f0f151300c5372159078",
+      "line_endings": "CRLF"
+    },
+    {
+      "file": "raw/18-display-vap-profile-name-default.txt",
+      "command": "display vap-profile name default",
+      "bytes": 1428,
+      "sha256": "4369f2547b44dbe58c21486b5229cda051129494489e5489ae7f18e6ea1fe92e",
+      "line_endings": "CRLF"
+    },
+    {
+      "file": "raw/19-display-ssid-profile-name-default.txt",
+      "command": "display ssid-profile name default",
+      "bytes": 1207,
+      "sha256": "76847251f23b1ccf2ee057df29b98bc8d057efd5f0013fd10d4c3773103b3d55",
+      "line_endings": "CRLF"
+    },
+    {
+      "file": "raw/20-display-security-profile-name-default.txt",
+      "command": "display security-profile name default",
+      "bytes": 996,
+      "sha256": "987cd701a4e4db1617693572a3153f99805ce96614ee82269ee0c715eedc5662",
+      "line_endings": "CRLF"
+    },
+    {
+      "file": "raw/21-display-ap-group-name-default.txt",
+      "command": "display ap-group name default",
+      "bytes": 1852,
+      "sha256": "a803fbad5f050fc21054271e0d9b1fbcd8756dc2e8bae5a2a40b38e4338ffec0",
+      "line_endings": "CRLF"
+    },
+    {
+      "file": "raw/22-display-ssid-profile-all.txt",
+      "command": "display ssid-profile all",
+      "bytes": 378,
+      "sha256": "6ccab43ec0955ea98b4b4c4be1b92337a4c3af0aa0a39ecea1d8bea7b23c5e8b",
+      "line_endings": "CRLF"
+    },
+    {
+      "file": "raw/23-display-security-profile-all.txt",
+      "command": "display security-profile all",
+      "bytes": 413,
+      "sha256": "c1ad58b62e81860ce71413954ed83439b00f364f0276692061b4a6e7fb930472",
+      "line_endings": "CRLF"
+    }
+  ]
+}

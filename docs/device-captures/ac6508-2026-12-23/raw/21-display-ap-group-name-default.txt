@@ -1,0 +1,50 @@
+<AC6508> display ap-group name default
+---------------------------------------------------------------------------------------
+AP IP version              : all
+AP system profile          : default
+Regulatory domain profile  : default
+WIDS profile               : default
+BLE profile                :
+Site code                  :
+AP location                :
+UUID                       :
+Domain name                :
+Ap pki profile             :
+Scene                      : -
+AP wired port profile
+ Interface FE0             : default
+ Interface FE1             : default
+ Interface FE2             : default
+ Interface FE3             : default
+ Interface GE0             : default
+ Interface GE1             : default
+ Interface GE2             : default
+ Interface GE3             : default
+ Interface GE4             : default
+ Interface GE5             : default
+ Interface GE6             : default
+ Interface GE7             : default
+ Interface GE8             : default
+ Interface GE9             : default
+ Interface GE10            : default
+ Interface GE11            : default
+ Interface GE12            : default
+ Interface GE13            : default
+ Interface GE14            : default
+ Interface GE15            : default
+ Interface GE16            : default
+ Interface GE17            : default
+ Interface GE18            : default
+ Interface GE19            : default
+ Interface GE20            : default
+ Interface GE21            : default
+ Interface GE22            : default
+ Interface GE23            : default
+ Interface GE24            : default
+ Interface GE25            : default
+ Interface GE26            : default
+ Interface GE27            : default
+ Interface MultiGE0        : default
+ Interface MultiGE1        : default
+ Interface XGE0            : default
+<AC6508>

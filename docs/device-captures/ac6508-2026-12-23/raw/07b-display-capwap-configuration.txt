@@ -1,0 +1,18 @@
+<AC6508>display capwap configuration
+  ---------------------------------------------------------------
+  Source interface IPv4                            : -
+  Source interface IPv6                            : -
+  Source IPv4 address                              : -
+  Source IPv6 address                              : -
+  Echo interval(seconds)                           : 25
+  Echo times                                       : 6
+  Control priority(server to client)               : 7
+  Control priority(client to server)               : 7
+  Data-link DTLS encrypt                           : disable
+  Data-link inter-controller DTLS encrypt          : disable
+  Control-link DTLS encrypt                        : auto
+  DTLS PSK value                                   : ******
+  Control-link inter-controller DTLS encrypt       : auto
+  Inter-controller DTLS PSK value                  : ******
+  IP version                                       : IPv4
+  Message-integrity PSK value                      : ******

@@ -1,0 +1,5 @@
+NULL0                       up    up(s)        0%     0%          0          0
+Vlanif1                     down  down         --     --          0          0
+XGigabitEthernet0/0/1       down  down         0%     0%          0          0
+XGigabitEthernet0/0/2       down  down         0%     0%          0          0
+<AC6508>

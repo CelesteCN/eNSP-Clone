@@ -1,0 +1,5 @@
+[AC6508-wlan-view]ap auth-mode ?
+  mac-auth  MAC authenticated mode
+  no-auth   No authenticated mode
+  sn-auth   SN authenticated mode
+[AC6508-wlan-view]ap auth-mode

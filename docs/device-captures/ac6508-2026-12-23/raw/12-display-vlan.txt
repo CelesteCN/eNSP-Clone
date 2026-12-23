@@ -1,0 +1,8 @@
+<AC6508>display vlan
+* : management-vlan
+---------------------
+The total number of vlans is : 1
+VLAN ID Type         Status   MAC Learning Broadcast/Multicast/Unicast Property
+--------------------------------------------------------------------------------
+1       common       enable   enable       forward   forward   forward default
+<AC6508>

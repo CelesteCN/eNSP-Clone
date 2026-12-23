@@ -1,0 +1,9 @@
+<AC6508>display vap all
+Info: This operation may take a few seconds, please wait.
+WID : WLAN ID
+---------------------------------------------------------------------------
+AP ID AP name  RfID WID  BSSID          Status  Auth type  STA   SSID
+---------------------------------------------------------------------------
+---------------------------------------------------------------------------
+Total: 0
+<AC6508>

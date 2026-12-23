@@ -1,0 +1,7 @@
+<AC6508>display device
+AC6508's Device status:
+Slot  Sub Type             Online    Power      Register       Alarm      Primary
+- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+0     -   AC6508           Present   PowerOn    Registered     Normal     Master
+
+<AC6508>

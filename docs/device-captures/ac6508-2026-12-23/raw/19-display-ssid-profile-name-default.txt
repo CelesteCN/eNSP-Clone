@@ -1,0 +1,26 @@
+<AC6508>display ssid-profile name default
+-------------------------------------------------------------------
+Profile ID                              : 0
+SSID                                    : HUAWEI-WLAN
+SSID hide                               : disable
+Association timeout(min)                : 5
+Max STA number                          : 64
+Action upon reaching the max STA number : SSID hide
+Legacy station                          : enable
+DTIM interval                           : 1
+Beacon 2.4G rate(Mbps)                  : 5.5
+Beacon 5G rate(Mbps)                    : 6
+Beacon 6G rate(Mbps)                    : 6
+Deny-broadcast-probe                    : disable
+Probe-response-retry num                : 1
+802.11r                                 : disable
+  802.11r authentication                : -
+802.11r proprietary                     : disable
+802.11r reassociation timeout (s)       : 1
+QOS CAR inbound CIR(kbit/s)             : -
+QOS CAR inbound PIR(kbit/s)             : -
+QOS CAR inbound CBS(byte)               : -
+QOS CAR inbound PBS(byte)               : -
+QOS CAR outbound CIR(kbit/s)            : -
+QOS CAR outbound PIR(kbit/s)            : -
+<AC6508>
