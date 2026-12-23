@@ -1,0 +1,7 @@
+<AC6508>display ip pool
+
+  IP address Statistic
+    Total       :0
+    Used        :0          Idle        :0
+    Expired     :0          Conflict    :0          Disabled  :0
+<AC6508>

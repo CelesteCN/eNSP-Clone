@@ -1,0 +1,26 @@
+<AC6508>display security-profile name default
+------------------------------------------------------------
+Security policy               : -
+Encryption                    : -
+------------------------------------------------------------
+WEP's configuration
+Key 0                         : Empty
+Key 1                         : Empty
+Key 2                         : Empty
+Key 3                         : Empty
+Default key ID                : 0
+------------------------------------------------------------
+WPA's configuration
+PTK update                    : disable
+PTK update interval(s)        : 43200
+------------------------------------------------------------
+WAPI's configuration
+CA certificate filename       : -
+ASU certificate filename      : -
+AC certificate filename       : -
+AC private key filename       : -
+Authentication server IP      : -
+WAI timeout(s)                : 60
+BK update interval(s)         : 43200
+BK lifetime threshold(%)      : 70
+<AC6508>

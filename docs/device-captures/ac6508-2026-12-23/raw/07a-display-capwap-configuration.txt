@@ -1,0 +1,19 @@
+  Control priority(server to client)               : 7
+  Control priority(client to server)               : 7
+  Data-link DTLS encrypt                           : disable
+  Data-link inter-controller DTLS encrypt          : disable
+  Control-link DTLS encrypt                        : auto
+  DTLS PSK value                                   : ******
+  Control-link inter-controller DTLS encrypt       : auto
+  Inter-controller DTLS PSK value                  : ******
+  IP version                                       : IPv4
+  Message-integrity PSK value                      : ******
+  Message-integrity check switch                   : enable
+  Sensitive-info PSK value                         : ******
+  Sensitive-info inter-controller PSK value        : ******
+  DTLS no-auth status                              : disable
+  DTLS cert-mandatory-match status                 : enable
+  DTLS version1.0 status                           : disable
+  DTLS cbc status                                  : disable
+  ---------------------------------------------------------------
+<AC6508>

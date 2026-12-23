@@ -1,0 +1,26 @@
+<AC6508>display current-configuration
+Software Version V200R022C00SPC100
+#
+ http secure-server ssl-policy default_policy
+ http secure-server server-source -i Vlanif1
+ http server enable
+#
+  set np rss hash-mode 5-tuple
+#
+mdns permit service-type _airplay._tcp.local id 0
+mdns permit service-type _raop._tcp.local id 1
+mdns permit service-type _printer._tcp.local id 2
+mdns permit service-type _ipp._tcp.local id 3
+mdns permit service-type _universal._sub._ipp._tcp.local id 4
+mdns permit service-type _cups._sub._ipp._tcp.local id 5
+#
+kpi disable
+#
+stp enable
+#
+authentication-profile name default_authen_profile
+authentication-profile name dot1x_authen_profile
+authentication-profile name mac_authen_profile
+authentication-profile name macportal_authen_profile
+authentication-profile name portal_authen_profile
+<AC6508>

@@ -1,0 +1,14 @@
+<AC6508>display radio all
+Info: This operation may take a few seconds. Please wait for a moment.done.
+CH/BW:Channel/Bandwidth
+CE:Current EIRP (dBm)
+ME:Max EIRP (dBm)
+CU:Channel utilization
+ST:Status
+WM:Working mode (normal/monitor/monitor dual-band-scan/monitor proxy dual-band-scan)
+----------------------------------------------------------------------------------------------
+AP ID Name  RfID  Band  Type    ST  CH/BW          CE/ME   STA    CU    WM
+----------------------------------------------------------------------------------------------
+----------------------------------------------------------------------------------------------
+Total:0
+<AC6508>

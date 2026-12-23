@@ -1,0 +1,16 @@
+<AC6508>display port vlan
+Port                        Link Type    PVID  Trunk VLAN List
+-------------------------------------------------------------------------------
+GigabitEthernet0/0/1        hybrid       1     -               
+GigabitEthernet0/0/2        hybrid       1     -               
+GigabitEthernet0/0/3        hybrid       1     -               
+GigabitEthernet0/0/4        hybrid       1     -               
+GigabitEthernet0/0/5        hybrid       1     -               
+GigabitEthernet0/0/6        hybrid       1     -               
+GigabitEthernet0/0/7        hybrid       1     -               
+GigabitEthernet0/0/8        hybrid       1     -               
+GigabitEthernet0/0/9        hybrid       1     -               
+GigabitEthernet0/0/10       hybrid       1     -               
+XGigabitEthernet0/0/1       hybrid       1     -               
+XGigabitEthernet0/0/2       hybrid       1     -
+<AC6508>
