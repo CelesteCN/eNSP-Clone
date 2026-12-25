@@ -1,0 +1,36 @@
+<AC6508>   display vlan 1
+* : management-vlan
+---------------------
+VLAN ID Type         Status   MAC Learning Broadcast/Multicast/Unicast Property
+--------------------------------------------------------------------------------
+1       common       enable   enable       forward   forward   forward default
+-------------------
+Untagged      Port: GigabitEthernet0/0/1        GigabitEthernet0/0/2
+                    GigabitEthernet0/0/3        GigabitEthernet0/0/4
+                    GigabitEthernet0/0/5        GigabitEthernet0/0/6
+                    GigabitEthernet0/0/7        GigabitEthernet0/0/8
+                    GigabitEthernet0/0/9        GigabitEthernet0/0/10
+                    XGigabitEthernet0/0/1       XGigabitEthernet0/0/2
+-------------------
+Active Untag  Port: GigabitEthernet0/0/1        GigabitEthernet0/0/2
+                    GigabitEthernet0/0/3        GigabitEthernet0/0/4
+                    GigabitEthernet0/0/5        GigabitEthernet0/0/6
+                    GigabitEthernet0/0/7        GigabitEthernet0/0/8
+                    GigabitEthernet0/0/9        GigabitEthernet0/0/10
+                    XGigabitEthernet0/0/1       XGigabitEthernet0/0/2
+---------------------
+Interface                   Physical
+GigabitEthernet0/0/1        DOWN
+GigabitEthernet0/0/2        DOWN
+GigabitEthernet0/0/3        DOWN
+GigabitEthernet0/0/4        DOWN
+GigabitEthernet0/0/5        DOWN
+GigabitEthernet0/0/6        DOWN
+GigabitEthernet0/0/7        DOWN
+GigabitEthernet0/0/8        DOWN
+GigabitEthernet0/0/9        DOWN
+GigabitEthernet0/0/10       DOWN
+XGigabitEthernet0/0/1       DOWN
+XGigabitEthernet0/0/2       DOWN
+
+<AC6508>

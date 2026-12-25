@@ -1,0 +1,5 @@
+<AC6508>  display clock
+2026-12-25 12:36:11
+Friday
+Time Zone(Default Zone Name) : UTC+00:00:00
+<AC6508>

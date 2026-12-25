@@ -1,0 +1,9 @@
+<AC6508>  display radio ?
+  all       All
+  ap-group  AP group
+  ap-id     AP ID
+  ap-name   AP name
+<AC6508>display radio
+                      ^
+Error: Incomplete command found at '^' position.
+<AC6508>

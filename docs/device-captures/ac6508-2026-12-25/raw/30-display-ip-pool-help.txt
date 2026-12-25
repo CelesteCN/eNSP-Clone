@@ -1,0 +1,6 @@
+<AC6508>  display ip pool ?
+  interface  Information of interface pool
+  name       Pool name
+  |          Matching output
+  <cr>       Please press ENTER to execute command
+<AC6508>

@@ -1,0 +1,3 @@
+<AC6508>  display ssid-profile name test
+Info: The SSID profile does not exist.
+<AC6508>

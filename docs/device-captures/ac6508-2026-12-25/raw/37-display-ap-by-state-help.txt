@@ -1,0 +1,18 @@
+<AC6508>  display ap by-state ?
+  commit-failed         Commit failed
+  committing            Committing
+  config                Config
+  config-failed         Config failed
+  countrycode-mismatch  Country code mismatch
+  download              Download
+  fault                 Fault
+  idle                  Idle
+  name-conflicted       Name conflict
+  normal                Normal
+  standby               Standby
+  type-mismatch         Type mismatch
+  ver-mismatch          Version mismatch
+<AC6508>display ap by-state
+                            ^
+Error: Incomplete command found at '^' position.
+<AC6508>

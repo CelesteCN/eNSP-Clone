@@ -1,0 +1,3 @@
+<AC6508>  display ip pool name test
+Info: This pool does not exist.
+<AC6508>

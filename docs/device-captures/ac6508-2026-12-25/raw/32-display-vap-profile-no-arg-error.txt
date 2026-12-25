@@ -1,0 +1,4 @@
+<AC6508>  display vap-profile
+                              ^
+Error: Incomplete command found at '^' position.
+<AC6508>

@@ -1,0 +1,3 @@
+<AC6508>  display ap-group name test
+Info: The AP group does not exist.
+<AC6508>
