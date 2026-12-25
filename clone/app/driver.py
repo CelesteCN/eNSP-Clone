@@ -77,6 +77,12 @@ HOLD_ENTRYPOINT = [
     "rm -f /home/.ensp_ready; exec /init.sh",
 ]
 
+# WSL 里丢干净页缓存：只回收容器镜像/日志缓存，不动运行中的 VRP 进程。
+# 启动 svrp 后每台容器会留下约 0.8-0.9 GB 可回收的 file cache；
+# 不主动丢，Windows 任务管理器里的 vmmemWSL 会一直显示 4 GB 以上。
+CACHE_TRIM_PATH = "/proc/sys/vm/drop_caches"
+CACHE_TRIM_MIN_INTERVAL = 5.0
+
 VRPFILE = """[startup config information]
 startup file = "1.cfg"
 next startup file = "1.cfg"
@@ -843,6 +849,31 @@ class Driver:
         return {k: {kk: vv for kk, vv in v.items() if kk != "ts"}
                 for k, v in self._progress.items()}
 
+    def trim_memory_cache(self, force=False, path=None):
+        """回收 WSL 内干净的页缓存，把内存还给 Windows。
+
+        只丢 clean page cache，不杀进程、不改设备状态；非 Linux/非 root
+        时安全返回 False。默认节流，避免批量启动时反复 sync。
+        """
+        now = time.time()
+        last = float(getattr(self, "_last_cache_trim", 0.0) or 0.0)
+        if not force and now - last < CACHE_TRIM_MIN_INTERVAL:
+            return False
+        target = path or CACHE_TRIM_PATH
+        try:
+            if not os.path.exists(target):
+                return False
+            sync = getattr(os, "sync", None)
+            if sync is not None:
+                sync()
+            with open(target, "w", encoding="ascii") as f:
+                f.write("1\n")
+            self._last_cache_trim = now
+            return True
+        except Exception as e:
+            print(f"[memory] 回收页缓存失败: {e}")
+            return False
+
     def _watch_ready(self, dev):
         """后台等设备真正就绪，进度走到 100%（同一台只留最后一个监听）。"""
         did = dev["id"]
@@ -874,6 +905,8 @@ class Driver:
                 self._set_progress(dev["id"], pct, "等待系统就绪")
                 time.sleep(2)
             self._set_progress(dev["id"], 100)
+            # AR/NE svrp 启动会留下大量可回收页缓存，就绪后立刻还给 Windows。
+            self.trim_memory_cache()
         threading.Thread(target=run, daemon=True).start()
 
     def _watch_qemu_ready(self, dev):
@@ -1281,6 +1314,7 @@ class Driver:
             self.client.containers.get(self._name(dev["id"])).stop(timeout=10)
         except Exception:
             pass
+        self.trim_memory_cache()
         self._set_progress(dev["id"], 100)
 
     def stop_all(self, topo):
@@ -1319,6 +1353,8 @@ class Driver:
                 list(ex.map(_stop_one, pairs))
         for d, _ in pairs:
             self._state[d["id"]] = "stopped"
+        if pairs:
+            self.trim_memory_cache()
 
     def remove(self, dev):
         if self._is_qemu(dev):
@@ -1897,12 +1933,15 @@ class Driver:
         def ap_rows():
             out = []
             for apid, st in (self._aps or {}).items():
+                apid_key = str(st.get("ap_id") or apid)
+                ap_cfg = cfg.aps.get(apid_key) or {}
                 out.append({
                     "ap_id": st.get("ap_id") or "",
                     "mac": st.get("mac", ""),
                     "name": names.get(apid, st.get("name", "")),
                     "group": st.get("group", ""),
                     "ip": st.get("ip") or self._ap_ips.get(apid, ""),
+                    "type": ap_cfg.get("type") or "AP",
                     "state": "nor" if st.get("state") in ("up", "fat")
                     else "fault",
                     "fail_reason": (st.get("reason") or ""),
@@ -3208,8 +3247,8 @@ class Driver:
         cli = self.ac_cli(dev)
         head = (
             f"\r\nHuawei Versatile Routing Platform Software\r\n"
-            f"VRP (R) software, Version 5.170 (AC6605 V200R019)\r\n"
-            f"Copyright (C) 2000-2020 HUAWEI TECH CO., LTD\r\n\r\n"
+            f"VRP (R) software, Version 5.170 (AC6508 V200R022C00SPC100)\r\n"
+            f"Copyright (C) 2011-2022 HUAWEI TECH CO., LTD\r\n\r\n"
             f"Info: {dev['name']} 已启动，AP 上线状态用 display ap all 查看。\r\n"
         )
         await ws.send_text(json.dumps({"t": "o", "d": head + cli.prompt() + " "}))
