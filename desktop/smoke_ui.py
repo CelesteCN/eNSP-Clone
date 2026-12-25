@@ -268,6 +268,25 @@ def step_offline_profiles():
     assert ensp_app.App.IFACE_SPEC["ne"][0] == "GE3/0/"
     assert ensp_app.App.IFACE_SPEC["ap"][0] == "MultiGE0/0/"
 
+def step_console_chrome():
+    old_loop = ensp_app.ConsoleWin.loop
+    ensp_app.ConsoleWin.loop = lambda self: None
+    try:
+        win = ensp_app.ConsoleWin(app, {"id": "ui-smoke", "name": "AR1",
+                                        "type": "router"})
+        win.withdraw()
+        win._conn_state = "online"
+        win._refresh_conn_status()
+        assert "已连接" in win.lbl_conn.cget("text"), win.lbl_conn.cget("text")
+        assert win.scroll.__class__.__name__ == "DarkScrollbar"
+        assert win.text.cget("bg") == ensp_app.terminal_style.BG
+        assert win.text.cget("padx") == 14
+        assert win.lbl_foot.cget("text").startswith("就绪")
+        win.clear_screen()
+        win.destroy()
+    finally:
+        ensp_app.ConsoleWin.loop = old_loop
+
 for name, fn in (("shelf+place", step_shelf), ("place", step_place), ("hit", step_hit), ("drag", step_drag),
                  ("select", step_sel), ("zoom", step_zoom),
                  ("delete", step_delete), ("redraw", step_link_mode),
@@ -278,6 +297,7 @@ for name, fn in (("shelf+place", step_shelf), ("place", step_place), ("hit", ste
                  ("qemu_shelf", step_qemu_shelf),
                  ("qemu_health_error", step_qemu_health_error),
                  ("portable_paths", step_portable_paths),
+                 ("console_chrome", step_console_chrome),
                  ("offline_profiles", step_offline_profiles)):
     check(name, fn)
 

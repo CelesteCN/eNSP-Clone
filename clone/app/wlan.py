@@ -21,6 +21,32 @@ from .cli_svc import SvcMixin
 from .cmdtree_svc import TreeMixin
 
 DEFAULT_SSID = "HUAWEI-WLAN"
+
+# 真机 AC6508 V200R022C00SPC100 只读采样的 display 输出（未配置状态）。
+AC6508_VERSION_OUTPUT = "\n".join([
+    "Huawei Versatile Routing Platform Software",
+    "VRP (R) software, Version 5.170 (AC6508 V200R022C00SPC100)",
+    "Copyright (C) 2011-2022 HUAWEI TECH CO., LTD",
+    "Huawei AC6508 Router uptime is 0 week, 0 day, 0 hour, 12 minutes",
+    "",
+    "MPU 0(Master) : uptime is 0 week, 0 day, 0 hour, 12 minutes",
+    "SDRAM Memory Size    : 4096    M bytes",
+    "Flash Memory Size    : 1024    M bytes",
+    "MPU version information :",
+    "1. PCB      Version  : VER.D",
+    "2. MAB      Version  : 1",
+    "3. Board    Type     : AC6508",
+    "4. CPLD0    Version  : 260",
+    "5. BootROM  Version  : 1320",
+])
+
+AC6508_DEVICE_OUTPUT = "\n".join([
+    "AC6508's Device status:",
+    "Slot  Sub Type             Online    Power      Register       Alarm      Primary",
+    "- " * 38 + "-",
+    "0     -   AC6508           Present   PowerOn    Registered     Normal     Master",
+])
+
 SEC_POLICY = {
     "open": "open",
     "wpa2": "WPA2-PSK",
@@ -29,9 +55,17 @@ SEC_POLICY = {
 
 
 def _default_port():
-    return {"link_type": "access", "pvid": 1, "trunk": [1],
+    # AC6508 V200R022C00SPC100 默认物理口为 hybrid、PVID 1（只读采集证据）
+    return {"link_type": "hybrid", "pvid": 1, "trunk": [],
             "trunk_all": False, "shutdown": False, "desc": "",
             "isolate": False}
+
+
+def _port_name(idx):
+    """AC6508 面板口：前 10 个 GE，后 2 个 XGE。"""
+    if idx < 10:
+        return f"GigabitEthernet0/0/{idx + 1}"
+    return f"XGigabitEthernet0/0/{idx - 9}"
 
 
 def _default_vlanif():
@@ -56,7 +90,7 @@ class WlanConfig:
         # 网络侧
         self.vlans = {1}
         self.ports = {}
-        self.port_count = 10
+        self.port_count = 12
         self.vlanifs = {}
         self.routes = []
         self.dhcp = False
@@ -129,9 +163,12 @@ class WlanConfig:
         cfg.svc = data.get("svc") or {}
         cfg.ap_auth = "no-auth" if data.get("ap_auth") == "no-auth" else "mac"
         cfg.aps = {str(k): dict(v) for k, v in (data.get("aps") or {}).items()}
-        cfg.ap_groups = {k: {"reg": str(v.get("reg") or ""),
-                             "vaps": [dict(x) for x in (v.get("vaps") or [])]}
-                         for k, v in (data.get("ap_groups") or {}).items()}
+        cfg.ap_groups = {}
+        for k, v in (data.get("ap_groups") or {}).items():
+            grp = dict(v)
+            grp["reg"] = str(v.get("reg") or "")
+            grp["vaps"] = [dict(x) for x in (v.get("vaps") or [])]
+            cfg.ap_groups[k] = grp
         cfg.reg_profiles = {k: dict(v) for k, v in
                             (data.get("reg_profiles") or {}).items()}
         cfg.ssid_profiles = {k: dict(v) for k, v in
@@ -280,10 +317,11 @@ class WlanConfig:
             lines.append("#")
         for idx in sorted(self.ports):
             p = self.ports[idx]
-            if (p["link_type"] == "access" and p["pvid"] == 1
+            if (p["link_type"] == "hybrid" and p["pvid"] == 1
+                    and not (p.get("trunk") or p.get("tagged"))
                     and not p["shutdown"] and not p.get("isolate")):
                 continue
-            lines.append(f"interface GigabitEthernet0/0/{idx + 1}")
+            lines.append(f"interface {_port_name(idx)}")
             if p["link_type"] == "trunk":
                 lines.append(" port link-type trunk")
                 if p["pvid"] != 1:
@@ -291,6 +329,10 @@ class WlanConfig:
                 allow = ("all" if p["trunk_all"] else
                          " ".join(str(v) for v in sorted(p["trunk"])))
                 lines.append(f" port trunk allow-pass vlan {allow}")
+            elif p["link_type"] == "hybrid":
+                lines.append(" port link-type hybrid")
+                if p["pvid"] != 1:
+                    lines.append(f" port hybrid pvid vlan {p['pvid']}")
             else:
                 lines.append(" port link-type access")
                 if p["pvid"] != 1:
@@ -332,7 +374,8 @@ class WlanConfig:
                              f'network {n["net"]} {n["wild"]}')
         lines.append("#")
         lines.append("wlan")
-        lines.append(f" ap auth-mode {self.ap_auth}")
+        auth_mode = "mac-auth" if self.ap_auth == "mac" else self.ap_auth
+        lines.append(f" ap auth-mode {auth_mode}")
         lines.append("#")
         for m, apr in self.aps.items():
             lines.append(f' ap-id {m} ap-mac {apr.get("mac", "")}')
@@ -340,16 +383,37 @@ class WlanConfig:
                 lines.append(f' ap-name {apr["name"]}')
             if apr.get("group"):
                 lines.append(f' ap-group {apr["group"]}')
+            if apr.get("type"):
+                lines.append(f' ap-type {apr["type"]}')
+            if apr.get("region"):
+                lines.append(f' region-code {apr["region"]}')
+            if apr.get("location"):
+                lines.append(f' location {apr["location"]}')
             lines.append(" quit")
         for name in self.ap_groups:
             lines.append(f"ap-group name {name}")
             g = self.ap_groups[name]
+            if g.get("desc"):
+                lines.append(f' description {g["desc"]}')
+            if g.get("ap_type"):
+                lines.append(f' ap-type {g["ap_type"]}')
             if g.get("reg"):
                 lines.append(f' regulatory-domain-profile {g["reg"]}')
             for v in g.get("vaps") or []:
                 lines.append(f' vap-profile {v.get("profile")} '
                              f'wlan {v.get("wlan", 1)} '
                              f'radio {v.get("radio", 0)}')
+            r = g.get("radio") or {}
+            if r:
+                lines.append(" radio 0")
+                if r.get("channel"):
+                    lines.append(f'  channel {r["channel"]}')
+                if r.get("power"):
+                    lines.append(f'  power {r["power"]}')
+                if r.get("bg"):
+                    lines.append(f'  802.11bg {r["bg"]}')
+                if r.get("a"):
+                    lines.append(f'  802.11a {r["a"]}')
             lines.append(" quit")
         for name, p in self.reg_profiles.items():
             lines.append(f"regulatory-domain-profile name {name}")
@@ -508,9 +572,41 @@ class AcCLI(TreeMixin, SvcMixin):
         """只做精确匹配；缩写已经由命令树的 canonical_tokens 还原。"""
         return cmd if cmd in names else None
 
+    def _execute_pipe_filter(self, line):
+        """支持 VRP 的 `display ... | include/exclude/begin <text>` 过滤。"""
+        if "|" not in line:
+            return False
+        base, _, filt = line.partition("|")
+        base = base.strip()
+        if not base or not base.lower().startswith(("display", "disp", "dis")):
+            return False
+        import re
+        m = re.match(r"^\s*(include|exclude|begin)\s+(.+?)\s*$", filt,
+                     re.IGNORECASE)
+        if not m:
+            return False
+        op, pat = m.group(1).lower(), m.group(2).strip()
+        mark = len(self.out)
+        self.execute(base)
+        lines = "".join(self.out[mark:]).splitlines()
+        del self.out[mark:]
+        if op == "include":
+            kept = [ln for ln in lines if pat.lower() in ln.lower()]
+        elif op == "exclude":
+            kept = [ln for ln in lines if pat.lower() not in ln.lower()]
+        else:
+            idx = next((i for i, ln in enumerate(lines)
+                        if pat.lower() in ln.lower()), None)
+            kept = lines[idx:] if idx is not None else []
+        for ln in kept:
+            self._p(ln)
+        return True
+
     def execute(self, line):
         line = line.strip()
         if not line:
+            return
+        if self._execute_pipe_filter(line):
             return
         if self.add_auth_denied(line):
             return
@@ -550,6 +646,11 @@ class AcCLI(TreeMixin, SvcMixin):
         "security-profile": "cmd_security_profile",
         "vap-profile": "cmd_vap_profile",
         "ap-name": "cmd_ap_name",
+        "ap-type": "cmd_ap_type",
+        "region-code": "cmd_region_code",
+        "802.11bg": "cmd_802_11bg",
+        "802.11a": "cmd_802_11a",
+        "cali": "cmd_calibrate",
         "country-code": "cmd_country_code",
         "forward-mode": "cmd_forward_mode",
         "service-vlan": "cmd_service_vlan",
@@ -620,6 +721,10 @@ class AcCLI(TreeMixin, SvcMixin):
         elif view == "ap-group":
             g = cfg.ap_groups[self.name]
             self._p(f"ap-group name {self.name}")
+            if g.get("desc"):
+                self._p(f' description {g["desc"]}')
+            if g.get("ap_type"):
+                self._p(f' ap-type {g["ap_type"]}')
             if g.get("reg"):
                 self._p(f' regulatory-domain-profile {g["reg"]}')
             for v in g.get("vaps") or []:
@@ -633,6 +738,12 @@ class AcCLI(TreeMixin, SvcMixin):
                 self._p(f' ap-name {apr["name"]}')
             if apr.get("group"):
                 self._p(f' ap-group {apr["group"]}')
+            if apr.get("type"):
+                self._p(f' ap-type {apr["type"]}')
+            if apr.get("region"):
+                self._p(f' region-code {apr["region"]}')
+            if apr.get("location"):
+                self._p(f' location {apr["location"]}')
             self._p("#")
         elif view == "reg-prof":
             p = cfg.reg_profiles[self.name]
@@ -654,12 +765,18 @@ class AcCLI(TreeMixin, SvcMixin):
                 self._p(f'ssid-profile {p["ssid_profile"]}')
         elif view == "ip-pool":
             p = cfg.pools[self.name]
-            self._p(f'network {p.get("network")} mask {p.get("mask")}')
+            self._p(f'ip pool {self.name}')
+            self._p(f' network {p.get("network")} mask {p.get("mask")}')
             if p.get("gateway"):
-                self._p(f'gateway-list {p["gateway"]}')
+                self._p(f' gateway-list {p["gateway"]}')
+            if p.get("dns"):
+                self._p(' dns-list ' + ' '.join(p["dns"]))
+            if p.get("option43"):
+                self._p(' option 43 sub-option 3 ascii ' + p["option43"])
+            self._p(" quit")
         elif view == "iface":
             p = cfg.port(self.if_idx)
-            self._p(f"interface GigabitEthernet0/0/{self.if_idx + 1}")
+            self._p(f"interface {_port_name(self.if_idx)}")
             self._p(f' port link-type {p["link_type"]}')
             if p["link_type"] == "trunk":
                 allow = ("all" if p["trunk_all"] else
@@ -706,11 +823,102 @@ class AcCLI(TreeMixin, SvcMixin):
                 self._p(f' network {n["net"]} {n["wild"]}')
         elif view == "ap-group-radio":
             g = cfg.ap_groups[self.name]
+            r = g.get("radio") or {}
+            if r.get("channel"):
+                self._p(f' channel {r["channel"]}')
+            if r.get("power"):
+                self._p(f' power {r["power"]}')
+            if r.get("bg"):
+                self._p(f' 802.11bg {r["bg"]}')
+            if r.get("a"):
+                self._p(f' 802.11a {r["a"]}')
             for v in g.get("vaps") or []:
                 if v.get("radio") == 0:
                     self._p(f' vap-profile {v["profile"]} wlan {v["wlan"]}')
             if g.get("calibrate"):
                 self._p(f' calibrate {g["calibrate"]}')
+
+    def cmd_display_version(self):
+        return AC6508_VERSION_OUTPUT
+
+    def cmd_display_device(self):
+        return AC6508_DEVICE_OUTPUT
+
+    def cmd_display_interface_brief(self):
+        """display interface brief：对齐 AC6508 真机回显（未配置默认态）。"""
+        lines = [
+            "PHY: Physical",
+            "*down: administratively down",
+            "(l): loopback",
+            "(s): spoofing",
+            "(b): BFD down",
+            "(e): ETHOAM down",
+            "InUti/OutUti: input utility/output utility",
+            "Interface                   PHY   Protocol  InUti OutUti   inErrors  outErrors",
+            "Ethernet0/0/47              up    up           0%     0%          0          0",
+        ]
+        for idx in range(1, 11):
+            lines.append(
+                f"{'GigabitEthernet0/0/' + str(idx):<28}down  down         "
+                "0%     0%          0          0")
+        lines.append(
+            f"{'NULL0':<28}up    up(s)        0%     0%          0          0")
+        vid_set = set(self.cfg.vlanifs) | {1}
+        for vid in sorted(vid_set):
+            v = self.cfg.vlanifs.get(vid) or {}
+            if v.get("ip"):
+                lines.append(
+                    f"{'Vlanif' + str(vid):<28}up    up         "
+                    "--     --          0          0")
+            else:
+                lines.append(
+                    f"{'Vlanif' + str(vid):<28}down  down         "
+                    "--     --          0          0")
+        for idx in (1, 2):
+            lines.append(
+                f"{'XGigabitEthernet0/0/' + str(idx):<28}down  down         "
+                "0%     0%          0          0")
+        return "\n".join(lines)
+
+    def cmd_display_capwap_configuration(self, node=None, tokens=None):
+        """display capwap configuration：按 AC6508 真机只读采集的字段输出。
+
+        默认值与真机未配置状态一致；配置 capwap source interface vlanif N 后，
+        Source interface IPv4 显示 VlanifN。
+        """
+        src = "-"
+        capwap = str(getattr(self.cfg, "capwap", "") or "").strip()
+        parts = capwap.split()
+        if len(parts) == 2 and parts[0].lower() == "vlanif":
+            src = f"Vlanif{parts[1]}"
+        lines = [
+            "  ---------------------------------------------------------------",
+            f"  {'Source interface IPv4':<49}: {src}",
+            "  Source interface IPv6                            : -",
+            "  Source IPv4 address                              : -",
+            "  Source IPv6 address                              : -",
+            "  Echo interval(seconds)                           : 25",
+            "  Echo times                                       : 6",
+            "  Control priority(server to client)               : 7",
+            "  Control priority(client to server)               : 7",
+            "  Data-link DTLS encrypt                           : disable",
+            "  Data-link inter-controller DTLS encrypt          : disable",
+            "  Control-link DTLS encrypt                        : auto",
+            "  DTLS PSK value                                   : ******",
+            "  Control-link inter-controller DTLS encrypt       : auto",
+            "  Inter-controller DTLS PSK value                  : ******",
+            "  IP version                                       : IPv4",
+            "  Message-integrity PSK value                      : ******",
+            "  Message-integrity check switch                   : enable",
+            "  Sensitive-info PSK value                         : ******",
+            "  Sensitive-info inter-controller PSK value        : ******",
+            "  DTLS no-auth status                              : disable",
+            "  DTLS cert-mandatory-match status                 : enable",
+            "  DTLS version1.0 status                           : disable",
+            "  DTLS cbc status                                  : disable",
+            "  ---------------------------------------------------------------",
+        ]
+        return "\n".join(lines)
 
     def cmd_display_this(self, node, tokens):
         self._display(["this"])
@@ -909,11 +1117,16 @@ class AcCLI(TreeMixin, SvcMixin):
         if self._wlan_vlan_view_guard():
             return
         self._ensure_view_state()
-        if self.view == "system" and len(tokens) >= 3:
-            if tokens[-1].isdigit():
-                self.cfg.capwap = f"vlanif {tokens[-1]}"
-            else:
-                self.cfg.capwap = " ".join(tokens[2:]).lower()
+        low = [t.lower() for t in tokens]
+        if self.view == "system" and len(low) >= 4 and \
+                low[:4] == ["capwap", "source", "interface", "vlanif"]:
+            if len(tokens) != 5:
+                self._p("Error: Incomplete command found at '^' position.")
+                return
+            if not tokens[4].isdigit() or not 1 <= int(tokens[4]) <= 4094:
+                self._p("Error: Wrong parameter found at '^' position.")
+                return
+            self.cfg.capwap = f"vlanif {tokens[4]}"
             self._changed()
         elif self.view in self._HANDLED_VIEWS:
             self._p("Error: Unrecognized command found at '^' position.")
@@ -1041,6 +1254,14 @@ class AcCLI(TreeMixin, SvcMixin):
                 self._changed()
             else:
                 self._p("Error: Unrecognized command found at '^' position.")
+        elif self.view == "ip-pool":
+            if len(tokens) >= 3:
+                p = self.cfg.pools.setdefault(self.name, {})
+                p["network"] = tokens[1]
+                p["mask"] = tokens[2]
+                self._changed()
+            else:
+                self._p("Error: Unrecognized command found at '^' position.")
         elif self.view in self._HANDLED_VIEWS:
             self._p("Error: Unrecognized command found at '^' position.")
 
@@ -1065,10 +1286,23 @@ class AcCLI(TreeMixin, SvcMixin):
         if self._wlan_vlan_view_guard():
             return
         self._ensure_view_state()
-        if self.view == "wlan" and len(tokens) > 2 and \
-                tokens[1].lower().startswith("auth"):
-            mode = "mac" if tokens[2].lower().startswith("mac") else "no-auth"
-            self.cfg.ap_auth = mode
+        if self.view == "wlan" and len(tokens) >= 2 and \
+                tokens[1].lower() == "auth-mode":
+            if len(tokens) != 3:
+                self._p("Error: Incomplete command found at '^' position.")
+                return
+            choice = tokens[2].lower()
+            if choice.startswith("mac"):
+                self.cfg.ap_auth = "mac"
+            elif choice.startswith("no-auth"):
+                self.cfg.ap_auth = "no-auth"
+            elif choice.startswith("sn-auth"):
+                self._p("Error: NOT_IMPLEMENTED: ap auth-mode sn-auth is "
+                        "recognized but not implemented in this clone.")
+                return
+            else:
+                self._p("Error: Unrecognized command found at '^' position.")
+                return
             self._changed()
         elif self.view in self._HANDLED_VIEWS:
             self._p("Error: Unrecognized command found at '^' position.")
@@ -1280,6 +1514,128 @@ class AcCLI(TreeMixin, SvcMixin):
             self._p("Error: Unrecognized command found at '^' position.")
 
     @_handler_errors
+    def cmd_ap_type(self, node, tokens):
+        if self._wlan_vlan_view_guard():
+            return
+        self._ensure_view_state()
+        if self.view == "ap":
+            if len(tokens) > 1:
+                apr = self.cfg.aps.setdefault(
+                    self.ap_id, {"mac": "", "name": "", "group": "default"})
+                apr["type"] = tokens[1]
+                self._changed()
+            else:
+                self._p("Error: Incomplete command found at '^' position.")
+        elif self.view == "ap-group":
+            if len(tokens) > 1:
+                g = self.cfg.ap_groups.setdefault(
+                    self.name, {"reg": "", "vaps": []})
+                g["ap_type"] = tokens[1]
+                self._changed()
+            else:
+                self._p("Error: Incomplete command found at '^' position.")
+        elif self.view in self._HANDLED_VIEWS:
+            self._p("Error: Unrecognized command found at '^' position.")
+
+    @_handler_errors
+    def cmd_region_code(self, node, tokens):
+        if self._wlan_vlan_view_guard():
+            return
+        self._ensure_view_state()
+        if self.view == "ap":
+            if len(tokens) > 1:
+                apr = self.cfg.aps.setdefault(
+                    self.ap_id, {"mac": "", "name": "", "group": "default"})
+                apr["region"] = tokens[1]
+                self._changed()
+            else:
+                self._p("Error: Incomplete command found at '^' position.")
+        elif self.view in self._HANDLED_VIEWS:
+            self._p("Error: Unrecognized command found at '^' position.")
+
+    @_handler_errors
+    def cmd_location(self, node, tokens):
+        if self._wlan_vlan_view_guard():
+            return
+        self._ensure_view_state()
+        if self.view == "ap":
+            if len(tokens) > 1:
+                apr = self.cfg.aps.setdefault(
+                    self.ap_id, {"mac": "", "name": "", "group": "default"})
+                apr["location"] = " ".join(tokens[1:])
+                self._changed()
+            else:
+                self._p("Error: Incomplete command found at '^' position.")
+        elif self.view in self._HANDLED_VIEWS:
+            self._p("Error: Unrecognized command found at '^' position.")
+
+    @_handler_errors
+    def cmd_channel(self, node, tokens):
+        if self._wlan_vlan_view_guard():
+            return
+        self._ensure_view_state()
+        if self.view == "ap-group-radio":
+            if len(tokens) > 1:
+                g = self.cfg.ap_groups.setdefault(
+                    self.name, {"reg": "", "vaps": []})
+                r = g.setdefault("radio", {})
+                r["channel"] = tokens[1]
+                self._changed()
+            else:
+                self._p("Error: Incomplete command found at '^' position.")
+        elif self.view in self._HANDLED_VIEWS:
+            self._p("Error: Unrecognized command found at '^' position.")
+
+    @_handler_errors
+    def cmd_power(self, node, tokens):
+        if self._wlan_vlan_view_guard():
+            return
+        self._ensure_view_state()
+        if self.view == "ap-group-radio":
+            if len(tokens) > 1:
+                g = self.cfg.ap_groups.setdefault(
+                    self.name, {"reg": "", "vaps": []})
+                r = g.setdefault("radio", {})
+                r["power"] = tokens[1]
+                self._changed()
+            else:
+                self._p("Error: Incomplete command found at '^' position.")
+        elif self.view in self._HANDLED_VIEWS:
+            self._p("Error: Unrecognized command found at '^' position.")
+
+    @_handler_errors
+    def cmd_802_11bg(self, node, tokens):
+        if self._wlan_vlan_view_guard():
+            return
+        self._ensure_view_state()
+        if self.view == "ap-group-radio":
+            if len(tokens) > 1:
+                g = self.cfg.ap_groups.setdefault(
+                    self.name, {"reg": "", "vaps": []})
+                g.setdefault("radio", {})["bg"] = tokens[1]
+                self._changed()
+            else:
+                self._p("Error: Incomplete command found at '^' position.")
+        elif self.view in self._HANDLED_VIEWS:
+            self._p("Error: Unrecognized command found at '^' position.")
+
+    @_handler_errors
+    def cmd_802_11a(self, node, tokens):
+        if self._wlan_vlan_view_guard():
+            return
+        self._ensure_view_state()
+        if self.view == "ap-group-radio":
+            if len(tokens) > 1:
+                g = self.cfg.ap_groups.setdefault(
+                    self.name, {"reg": "", "vaps": []})
+                g.setdefault("radio", {})["a"] = tokens[1]
+                self._changed()
+            else:
+                self._p("Error: Incomplete command found at '^' position.")
+        elif self.view in self._HANDLED_VIEWS:
+            self._p("Error: Unrecognized command found at '^' position.")
+
+    @_handler_errors
     def cmd_country_code(self, node, tokens):
         if self._wlan_vlan_view_guard():
             return
@@ -1398,6 +1754,11 @@ class AcCLI(TreeMixin, SvcMixin):
             self._p("Error: Unrecognized command found at '^' position.")
 
     @_handler_errors
+    def cmd_cali(self, node, tokens):
+        # 方法名对应命令树关键字 cali；实际实现沿用 cmd_calibrate。
+        return self.cmd_calibrate(node, tokens)
+
+    @_handler_errors
     def cmd_gateway_list(self, node, tokens):
         if self._wlan_vlan_view_guard():
             return
@@ -1484,6 +1845,11 @@ class AcCLI(TreeMixin, SvcMixin):
             p = self.cfg.port(self.if_idx)
             p["desc"] = " ".join(tokens[1:])
             self._changed()
+        elif self.view == "ap-group":
+            g = self.cfg.ap_groups.setdefault(
+                self.name, {"reg": "", "vaps": []})
+            g["desc"] = " ".join(tokens[1:])
+            self._changed()
         elif self.view in self._HANDLED_VIEWS:
             self._p("Error: Unrecognized command found at '^' position.")
 
@@ -1509,6 +1875,20 @@ class AcCLI(TreeMixin, SvcMixin):
             self.vlan_id = vid
             self.set_view("vlanif")
             return
+        if low.startswith("xgigabitethernet") or low.startswith("xge"):
+            tail = what.split("/")[-1]
+            try:
+                idx = int(tail) + 9
+            except ValueError:
+                self._p("Error: Incomplete command found at '^' position.")
+                return
+            if not 10 <= idx < self.cfg.port_count:
+                self._p("Error: Wrong parameter found at '^' position.")
+                return
+            self.cfg.port(idx)
+            self.if_idx = idx
+            self.set_view("iface")
+            return
         if low.startswith("gigabitethernet") or low.startswith("ge"):
             tail = what.split("/")[-1]
             try:
@@ -1517,7 +1897,7 @@ class AcCLI(TreeMixin, SvcMixin):
             except ValueError:
                 self._p("Error: Incomplete command found at '^' position.")
                 return
-            if not 0 <= idx < self.cfg.port_count:
+            if not 0 <= idx < min(10, self.cfg.port_count):
                 self._p("Error: Wrong parameter found at '^' position.")
                 return
             self.cfg.port(idx)
@@ -1579,59 +1959,135 @@ class AcCLI(TreeMixin, SvcMixin):
         return ",".join(out)
 
     def _display_port(self, toks):
-        """display port vlan：链路类型、PVID、trunk 允许的 VLAN（真机同格式）。"""
-        if toks and toks[0].lower() not in ("vlan",):
+        """display port vlan：AC6508 默认 12 口全部 hybrid / PVID 1。"""
+        if toks and toks[0].lower() != "vlan":
             self._p("Error: Unrecognized command found at '^' position.")
             return
-        self._p("Port                    Link Type    PVID  Trunk VLAN List")
+        self._p("Port                        Link Type    PVID  Trunk VLAN List")
         self._p("-" * 79)
-        # 真机把所有物理口都列出来，没配过的按默认 access/PVID 1 显示
         for idx in range(self.cfg.port_count):
             p = dict(_default_port())
             p.update(self.cfg.ports.get(idx) or {})
-            lt = p.get("link_type") or "access"
+            lt = p.get("link_type") or "hybrid"
             if lt == "trunk":
                 trunk = ("all" if p.get("trunk_all")
                          else self._vlan_ranges(p.get("trunk") or []))
             elif lt == "hybrid":
-                trunk = self._vlan_ranges(p.get("tagged") or [])
+                trunk = self._vlan_ranges(p.get("tagged") or p.get("trunk") or [])
             else:
                 trunk = "-"
-            self._p(f"{'GigabitEthernet0/0/' + str(idx + 1):<23} {lt:<12} "
-                    f"{p.get('pvid', 1):<5} {trunk}")
+            self._p(f"{_port_name(idx):<28}{lt:<13}"
+                    f"{p.get('pvid', 1):<6}{trunk}")
         self._p("")
 
-    def _vlan_table(self):
-        """display vlan：AC 也按真机格式列 VLAN 和端口（实验里要核对）。"""
-        vids = set(self.cfg.vlans) | {1}
-        rows = {}
-        for vid in vids:
-            ut, tg = [], []
-            for idx in sorted(self.cfg.ports):
-                p = self.cfg.ports[idx]
-                name = f"GE0/0/{idx + 1}({'U' if not p['shutdown'] else 'D'})"
-                if p["link_type"] == "trunk":
-                    if p.get("trunk_all") or vid in p.get("trunk", []):
-                        tg.append(name)
-                    if vid == p.get("pvid", 1):
-                        ut.append(name)
-                elif vid == p.get("pvid", 1):
-                    ut.append(name)
-            rows[vid] = (ut, tg)
+    def _ip_pool_display(self, toks):
+        """display ip pool [name <name>]：默认输出地址统计，按名查配置。"""
+        pools = self.cfg.pools or {}
+        name = None
+        if len(toks) >= 2 and toks[0].lower() == "name":
+            name = toks[1]
+        if name is not None:
+            p = pools.get(name)
+            if p is None:
+                self._p("Info: This pool does not exist.")
+                return
+            dns = p.get("dns") or []
+            dns_s = (dns if isinstance(dns, str)
+                     else " ".join(str(x) for x in dns))
+            self._p(f"IP pool name                         : {name}")
+            self._p(f"  Network                            : "
+                    f"{p.get('network') or '-'} mask {p.get('mask') or '-'}")
+            self._p(f"  Gateway-list                       : "
+                    f"{p.get('gateway') or '-'}")
+            self._p(f"  DNS-list                           : {dns_s or '-'}")
+            self._p(f"  Option 43                          : "
+                    f"{p.get('option43') or '-'}")
+            return
+        total = 0
+        for p in pools.values():
+            if not (p or {}).get("network"):
+                continue
+            mask = str((p or {}).get("mask") or 24)
+            try:
+                prefix = int(mask) if mask.isdigit() else 24
+                size = 1 << (32 - prefix) if 0 < prefix <= 32 else 0
+                total += max(size - 2, 0)
+            except Exception:
+                pass
+        self._p("")
+        self._p("  IP address Statistic")
+        self._p(f"    Total       :{total}")
+        self._p(f"    Used        :0          Idle        :{total}")
+        self._p("    Expired     :0          Conflict    :0          Disabled  :0")
+
+    def _vlan_members(self, vid):
+        untag, tagged = [], []
+        for idx in range(self.cfg.port_count):
+            p = dict(_default_port())
+            p.update(self.cfg.ports.get(idx) or {})
+            lt = p.get("link_type") or "hybrid"
+            if lt == "trunk":
+                if p.get("trunk_all") or vid in (p.get("trunk") or []):
+                    tagged.append(idx)
+                if vid == p.get("pvid", 1):
+                    untag.append(idx)
+            elif lt == "hybrid":
+                if vid == p.get("pvid", 1):
+                    untag.append(idx)
+                if vid in (p.get("tagged") or p.get("trunk") or []):
+                    tagged.append(idx)
+            else:
+                if vid == p.get("pvid", 1):
+                    untag.append(idx)
+        return untag, tagged
+
+    def _print_port_pairs(self, prefix, indexes):
+        names = [_port_name(i) for i in indexes]
+        if not names:
+            self._p(prefix.rstrip())
+            return
+        for i in range(0, len(names), 2):
+            head = prefix if i == 0 else " " * len(prefix)
+            line = head + f"{names[i]:<28}"
+            if i + 1 < len(names):
+                line += names[i + 1]
+            self._p(line.rstrip())
+
+    def _vlan_table(self, vid_filter=None):
+        """display vlan / display vlan <id>：AC6508 V200R022C00SPC100 格式。"""
+        all_vids = set(self.cfg.vlans) | {1}
+        if vid_filter is not None:
+            if vid_filter not in all_vids:
+                self._p("Error: The VLAN does not exist.")
+                return
+            vids = {vid_filter}
+        else:
+            vids = all_vids
+        self._p("* : management-vlan")
+        self._p("-" * 21)
         self._p(f"The total number of vlans is : {len(vids)}")
-        self._p("-" * 79)
-        self._p("U: Up;         D: Down;         TG: Tagged;         UT: Untagged;")
-        self._p("-" * 79)
-        self._p("VID  Type    Ports")
-        self._p("-" * 79)
+        self._p("VLAN ID Type         Status   MAC Learning Broadcast/Multicast/Unicast Property")
+        self._p("-" * 80)
         for vid in sorted(vids):
-            ut, tg = rows[vid]
-            seg = []
-            if ut:
-                seg.append("UT:" + " ".join(ut))
-            if tg:
-                seg.append(" TG:" + " ".join(tg))
-            self._p(f"{vid:<5}common  " + "".join(seg))
+            self._p(f"{vid:<8}{'common':<13}{'enable':<9}{'enable':<13}"
+                    "forward   forward   forward default")
+        if vid_filter is None:
+            return
+        untag, tagged = self._vlan_members(vid_filter)
+        self._p("-" * 19)
+        self._print_port_pairs("Untagged      Port: ", untag)
+        if tagged:
+            self._print_port_pairs("Tagged        Port: ", tagged)
+        self._p("-" * 19)
+        self._print_port_pairs("Active Untag  Port: ", untag)
+        self._p("-" * 21)
+        self._p(f"{'Interface':<28}Physical")
+        for idx in range(self.cfg.port_count):
+            p = dict(_default_port())
+            p.update(self.cfg.ports.get(idx) or {})
+            phy = "UP" if p.get("up") else "DOWN"
+            self._p(f"{_port_name(idx):<28}{phy}")
+        self._p("")
 
     def _display(self, toks):
         if not toks:
@@ -1641,7 +2097,8 @@ class AcCLI(TreeMixin, SvcMixin):
         name = self._match(sub, ("ap", "station", "vap", "ssid-profile",
                                  "security-profile", "vap-profile", "ap-group",
                                  "current-configuration", "this", "version",
-                                 "wlan", "interface", "ip", "vlan", "port"))
+                                 "wlan", "radio", "interface", "ip", "vlan",
+                                 "port"))
         if name == "ap" and len(toks) > 1 and toks[1].lower().startswith(
                 "online-fail"):
             rows = [r for r in self.ap_rows() if r.get("state") != "nor"]
@@ -1675,7 +2132,11 @@ class AcCLI(TreeMixin, SvcMixin):
             else:
                 self._p("Error: Unrecognized command found at '^' position.")
         elif name == "vlan":
-            self._vlan_table()
+            arg = toks[1] if len(toks) > 1 else ""
+            if arg.isdigit():
+                self._vlan_table(int(arg))
+            else:
+                self._vlan_table()
         elif name == "port":
             self._display_port(toks[1:])
         elif name == "station":
@@ -1689,8 +2150,16 @@ class AcCLI(TreeMixin, SvcMixin):
             self._vap_all()
         elif name in ("ssid-profile", "security-profile", "vap-profile",
                       "ap-group"):
-            self._profile_list(name)
-        elif name in ("current-configuration", "this", "wlan"):
+            self._profile_display(name, toks[1:])
+        elif name == "wlan":
+            # AC6508 V200R022C00SPC100 真机不支持 display wlan ...
+            self._p("Error: Unrecognized command found at '^' position.")
+        elif name == "radio":
+            if len(toks) > 1 and toks[1].lower() == "all":
+                self._radio_all()
+            else:
+                self._p("Error: Incomplete command found at '^' position.")
+        elif name in ("current-configuration", "this"):
             self._p("")
             for ln in self.cfg.text().splitlines():
                 self._p(ln)
@@ -1698,17 +2167,16 @@ class AcCLI(TreeMixin, SvcMixin):
                 self._p(ln)
             self._p("")
         elif name == "version":
-            self._p("Huawei Versatile Routing Platform Software")
-            self._p("VRP (R) software, Version 5.170 (AC6605 V200R019C10)")
+            for ln in AC6508_VERSION_OUTPUT.splitlines():
+                self._p(ln)
         elif name == "interface":
-            self._p("Interface                   PHY   Protocol")
-            for vid in sorted(self.cfg.vlanifs):
-                v = self.cfg.vlanifs[vid]
-                if v.get("ip"):
-                    self._p(f"Vlanif{vid:<20} up    up")
+            for ln in self.cmd_display_interface_brief().splitlines():
+                self._p(ln)
         elif name == "ip":
-            # display ip interface brief / display ip routing-table
-            if len(toks) > 1 and toks[1].lower().startswith("int"):
+            # display ip pool / display ip interface brief / routing-table
+            if len(toks) > 1 and toks[1].lower() == "pool":
+                self._ip_pool_display(toks[2:])
+            elif len(toks) > 1 and toks[1].lower().startswith("int"):
                 self._p("Interface                   IP Address/Mask      "
                         "Physical   Protocol")
                 for vid in sorted(self.cfg.vlanifs):
@@ -1751,21 +2219,55 @@ class AcCLI(TreeMixin, SvcMixin):
         else:
             self._p("Error: Unrecognized command found at '^' position.")
 
+    @staticmethod
+    def _table(header_tokens, base_widths, rows):
+        """按表头和实际单元格内容生成对齐文本；空表时与真机最小表头一致。"""
+        header = list(header_tokens)
+        norm = [[str(c) for c in row] for row in rows]
+        widths = []
+        for i in range(len(header) - 1):
+            cells = [len(header[i])] + [len(r[i]) for r in norm if i < len(r)]
+            widths.append(max(base_widths[i],
+                              (max(cells) + 1) if cells else 0))
+
+        def fmt(cols):
+            out = []
+            for i, c in enumerate(cols):
+                out.append(c.ljust(widths[i]) if i < len(widths)
+                           else c)
+            return "".join(out)
+
+        return [fmt(header)] + [fmt(r) for r in norm]
+
     def _ap_all(self, rows=None):
         if rows is None:
             rows = self.ap_rows()
-        self._p("Total AP information:")
-        nor = sum(1 for r in rows if r.get("state") == "nor")
-        self._p(f"nor : normal    [{nor}]")
-        self._p("ID  MAC            Name        Group   IP             "
-                "Type         State  STA  Uptime")
+        sep = "-" * 87
+        rows = list(rows)
+        if not rows:
+            self._p(sep)
+            self._p("ID   MAC            Name  Group  IP  Type  State  STA  "
+                    "Uptime ExtraInfo")
+            self._p(sep)
+            self._p("Total: 0")
+            return
+        cols = []
         for r in rows:
-            self._p(f'{r.get("ap_id", 0):<3} {r.get("mac", ""):<14} '
-                    f'{r.get("name", ""):<11} {r.get("group", ""):<7} '
-                    f'{r.get("ip") or "-":<14} '
-                    f'{"AP6010DN-AGN":<12} {r.get("state", ""):<6} '
-                    f'{r.get("sta", 0):<4} {r.get("uptime", "-")}')
-        self._p("")
+            cols.append([
+                r.get("ap_id", 0), r.get("mac", ""), r.get("name", ""),
+                r.get("group", ""), r.get("ip") or "-",
+                r.get("type") or "AP", r.get("state", ""),
+                r.get("sta", 0), r.get("uptime", "-"),
+                r.get("extra") or "",
+            ])
+        lines = self._table(
+            ["ID", "MAC", "Name", "Group", "IP", "Type", "State", "STA",
+             "Uptime", "ExtraInfo"],
+            [5, 15, 6, 7, 4, 6, 7, 5, 7], cols)
+        self._p("-" * max(87, max(len(x) for x in lines)))
+        for ln in lines:
+            self._p(ln)
+        self._p("-" * max(87, max(len(x) for x in lines)))
         self._p(f"Total: {len(rows)}")
 
     def _ap_filtered(self, group=None, state=None, ssid=None):
@@ -1784,13 +2286,39 @@ class AcCLI(TreeMixin, SvcMixin):
         self._ap_all(rows)
 
     def _sta_all(self):
-        rows = self.sta_rows()
-        self._p("Total stations: " + str(len(rows)))
-        self._p("STA MAC           IP              AP        SSID       VLAN")
+        rows = list(self.sta_rows())
+        sep = "-" * 106
+        self._p("Rf/WLAN: Radio ID/WLAN ID")
+        self._p("Rx/Tx: link receive rate/link transmit rate(Mbps)")
+        counts = {"2.4G": 0, "5G": 0, "6G": 0}
+        cols = []
         for r in rows:
-            self._p(f'{r.get("mac", ""):<17} {r.get("ip") or "-":<15} '
-                    f'{r.get("ap_name", ""):<9} {r.get("ssid", ""):<10} '
-                    f'{r.get("vlan", 0)}')
+            band = str(r.get("band") or "5G")
+            if band in counts:
+                counts[band] += 1
+            cols.append([
+                r.get("mac", ""), r.get("ap_id", ""), r.get("ap_name", ""),
+                r.get("rf_wlan") or "1/1", band, r.get("type") or "11ac",
+                r.get("rx_tx") or "866", r.get("rssi") or "-",
+                r.get("vlan", 0), r.get("ip") or "-", r.get("ssid", ""),
+            ])
+        headers = ["STA MAC", "AP ID", "Ap name", "Rf/WLAN", "Band", "Type",
+                   "Rx/Tx", "RSSI", "VLAN", "IP address", "SSID"]
+        widths = [17, 6, 9, 9, 6, 6, 11, 6, 6, 17]
+        if not rows:
+            self._p(sep)
+            self._p("STA MAC          AP ID Ap name  Rf/WLAN  Band  Type  "
+                    "Rx/Tx      RSSI  VLAN  IP address       SSID")
+            self._p(sep)
+        else:
+            lines = self._table(headers, widths, cols)
+            sep = "-" * max(106, max(len(x) for x in lines))
+            self._p(sep)
+            for ln in lines:
+                self._p(ln)
+            self._p(sep)
+        self._p(f"Total: {len(rows)} 2.4G: {counts['2.4G']} "
+                f"5G: {counts['5G']} 6G: {counts['6G']}")
 
     def _roam_track(self, mac=""):
         mac = mac.replace(".", "-").lower()
@@ -1811,34 +2339,319 @@ class AcCLI(TreeMixin, SvcMixin):
 
     def _vap_all(self):
         rows = [r for r in self.ap_rows() if r.get("ssid")]
+        sep = "-" * 75
+        self._p("Info: This operation may take a few seconds, please wait.")
         self._p("WID : WLAN ID")
-        self._p("Total: " + str(len(rows)))
-        self._p("AP ID  AP name      RfID WID  BSSID            Status  "
-                "Auth type  STA  SSID             Radio Type")
+        auth_names = {"open": "Open", "wpa2": "WPA2-PSK",
+                      "wpa-wpa2": "WPA-WPA2+PSK+AES"}
+        cols = []
         for r in rows:
-            self._p(f'{str(r.get("ap_id", "")):<6} {r.get("name", ""):<12} '
-                    f'0    1    {r.get("bssid", ""):<16} '
-                    f'{"ON":<7} {"Open":<10} {r.get("sta", 0):<4} '
-                    f'{r.get("ssid", ""):<16} 11be')
+            auth = r.get("auth_type")
+            if not auth:
+                policy, _ = self.cfg.vap_security(r.get("group") or "")
+                auth = auth_names.get(policy, "Open")
+            status = r.get("vap_status") or (
+                "ON" if str(r.get("state", "")) in ("nor", "up", "fat")
+                else "OFF")
+            cols.append([
+                r.get("ap_id", ""), r.get("name", ""),
+                r.get("radio", 0), r.get("wlan", 1),
+                r.get("bssid", ""), status, auth, r.get("sta", 0),
+                r.get("ssid", ""),
+            ])
+        headers = ["AP ID", "AP name", "RfID", "WID", "BSSID", "Status",
+                   "Auth type", "STA", "SSID"]
+        widths = [6, 9, 5, 5, 15, 8, 11, 6]
+        if not rows:
+            self._p(sep)
+            self._p("AP ID AP name  RfID WID  BSSID          Status  "
+                    "Auth type  STA   SSID")
+            self._p(sep)
+        else:
+            lines = self._table(headers, widths, cols)
+            sep = "-" * max(75, max(len(x) for x in lines))
+            self._p(sep)
+            for ln in lines:
+                self._p(ln)
+            self._p(sep)
+        self._p(f"Total: {len(rows)}")
+
+    @staticmethod
+    def _wlan_security_label(policy):
+        return {"open": "Open", "wpa2": "WPA2-PSK",
+                "wpa-wpa2": "WPA-WPA2+PSK+AES"}.get(
+                    str(policy or "open"), str(policy or "open"))
+
+    def _wlan_rows(self):
+        rows = []
+        for gname in sorted(self.cfg.ap_groups):
+            g = self.cfg.ap_groups.get(gname) or {}
+            for v in g.get("vaps") or []:
+                pname = str(v.get("profile") or "")
+                prof = self.cfg.vap_profiles.get(pname) or {}
+                sp = self.cfg.ssid_profiles.get(
+                    prof.get("ssid_profile") or "") or {}
+                sec_name = prof.get("sec_profile") or ""
+                sec = self.cfg.sec_profiles.get(sec_name) or {}
+                try:
+                    wid = int(v.get("wlan", 1))
+                except (TypeError, ValueError):
+                    wid = 0
+                rows.append({
+                    "wid": wid,
+                    "ssid": sp.get("ssid") or self.cfg.ssid or DEFAULT_SSID,
+                    "profile": pname,
+                    "ssid_profile": prof.get("ssid_profile") or "",
+                    "sec_profile": sec_name,
+                    "security": self._wlan_security_label(
+                        sec.get("policy") or "open"),
+                    "vlan": prof.get("vlan") or 0,
+                    "forward": prof.get("forward") or "direct-forward",
+                    "group": gname,
+                    "radio": v.get("radio", 0),
+                })
+        return rows
+
+    def _wlan_all(self):
+        rows = self._wlan_rows()
+        self._p(f"Total: {len(rows)}")
+        if not rows:
+            return
+        cols = [[r["wid"], r["ssid"], r["profile"], r["vlan"],
+                 r["security"], r["forward"], r["group"], r["radio"]]
+                for r in rows]
+        lines = self._table(
+            ["WID", "SSID", "VAP Profile", "VLAN", "Security",
+             "Forward", "AP Group", "Radio"],
+            [5, 8, 11, 6, 10, 15, 10, 5], cols)
+        for ln in lines:
+            self._p(ln)
+
+    def _wlan_detail(self, wid_s):
+        if not str(wid_s).isdigit():
+            self._p("Error: Unrecognized command found at '^' position.")
+            return
+        wid = int(wid_s)
+        rows = [r for r in self._wlan_rows() if r["wid"] == wid]
+        if not rows:
+            self._p(f"Info: The WLAN {wid} does not exist.")
+            return
+        for i, r in enumerate(rows):
+            if i:
+                self._p("")
+            self._p(f"WLAN ID                       : {r['wid']}")
+            self._p(f"SSID                          : {r['ssid']}")
+            self._p(f"SSID profile                  : "
+                    f"{r['ssid_profile'] or '-'}")
+            self._p(f"Security profile              : "
+                    f"{r['sec_profile'] or '-'}")
+            self._p(f"Security policy               : {r['security']}")
+            self._p(f"VAP profile                   : {r['profile'] or '-'}")
+            self._p(f"Service VLAN                  : {r['vlan']}")
+            self._p(f"Forward mode                  : {r['forward']}")
+            self._p(f"AP group                      : {r['group']} "
+                    f"(radio {r['radio']})")
+
+    def _radio_all(self):
+        """display radio all：AC6508 真机为 AP 射频运行状态表（不是模板表）。"""
+        self._p("Info: This operation may take a few seconds. Please wait for a moment.done.")
+        for ln in (
+            "CH/BW:Channel/Bandwidth",
+            "CE:Current EIRP (dBm)",
+            "ME:Max EIRP (dBm)",
+            "CU:Channel utilization",
+            "ST:Status",
+            "WM:Working mode (normal/monitor/monitor dual-band-scan/monitor proxy dual-band-scan)",
+        ):
+            self._p(ln)
+        sep = "-" * 94
+        self._p(sep)
+        self._p("AP ID Name  RfID  Band  Type    ST  CH/BW          CE/ME   STA    CU    WM")
+        self._p(sep)
+        rows = []
+        for r in self.ap_rows():
+            if str(r.get("state", "")).lower() not in ("nor", "normal", "up", "fat"):
+                continue
+            for rfid, band in ((0, "2.4G"), (1, "5G")):
+                rows.append([
+                    r.get("ap_id", ""), r.get("name", ""), rfid, band,
+                    r.get("type") or "-", "up", r.get("ch_bw") or "-",
+                    r.get("eirp") or "-", r.get("sta", 0), "-", "normal",
+                ])
+        if rows:
+            for row in rows:
+                self._p(f"{str(row[0]):<6} {str(row[1]):<6} {row[2]:<5} "
+                        f"{row[3]:<5} {str(row[4]):<7} {row[5]:<3} "
+                        f"{str(row[6]):<14} {str(row[7]):<7} {str(row[8]):<6} "
+                        f"{str(row[9]):<5} {row[10]}")
+        self._p(sep)
+        self._p(f"Total:{len(rows)}")
+
+    _PROFILE_MISSING = {
+        "ssid-profile": "The SSID profile does not exist.",
+        "security-profile": "The security profile does not exist.",
+        "vap-profile": "The VAP profile does not exist.",
+        "ap-group": "The AP group does not exist.",
+    }
+
+    def _profile_entries(self, kind):
+        """返回 (name, data, is_default) 列表；真机自带默认模板。"""
+        cfg = self.cfg
+        if kind == "ssid-profile":
+            raw = cfg.ssid_profiles
+            defaults = {"default": {"ssid": DEFAULT_SSID}}
+        elif kind == "security-profile":
+            raw = cfg.sec_profiles
+            defaults = {"default": {}, "default-wds": {}, "default-mesh": {}}
+        elif kind == "vap-profile":
+            raw = cfg.vap_profiles
+            defaults = {"default": {"forward": "direct-forward", "vlan": 1,
+                                    "ssid_profile": "", "sec_profile": ""}}
+        else:
+            raw = cfg.ap_groups
+            defaults = {"default": {"vaps": []}}
+        out = []
+        for n, dval in defaults.items():
+            if n in raw:
+                out.append((n, raw[n], False))
+            else:
+                out.append((n, dval, True))
+        for n in sorted(raw):
+            if n not in defaults:
+                out.append((n, raw[n], False))
+        return out
+
+    def _profile_refs(self, name):
+        return sum(1 for g in self.cfg.ap_groups.values()
+                   for v in (g.get("vaps") or [])
+                   if str(v.get("profile") or "") == name)
+
+    def _profile_display(self, kind, args):
+        if not args:
+            self._p("Error: Incomplete command found at '^' position.")
+            return
+        sub = args[0].lower()
+        if sub == "all":
+            self._profile_list(kind)
+            return
+        if sub == "name":
+            if len(args) < 2:
+                self._p("Error: Incomplete command found at '^' position.")
+                return
+            self._profile_detail(kind, args[1])
+            return
+        self._p("Error: Unrecognized command found at '^' position.")
+
+    def _profile_detail(self, kind, name):
+        entries = {n: (data, is_def) for n, data, is_def in
+                   self._profile_entries(kind)}
+        if name not in entries:
+            self._p("Info: " + self._PROFILE_MISSING[kind])
+            return
+        data, _is_def = entries[name]
+        if kind == "ssid-profile":
+            self._p("-" * 67)
+            self._p("Profile ID                              : 0")
+            self._p(f"SSID                                    : {data.get('ssid') or DEFAULT_SSID}")
+            self._p("SSID hide                               : disable")
+            self._p("Association timeout(min)                : 5")
+            self._p("Max STA number                          : 64")
+            self._p("Beacon 2.4G rate(Mbps)                  : 5.5")
+            self._p("Beacon 5G rate(Mbps)                    : 6")
+            self._p("Beacon 6G rate(Mbps)                    : 6")
+        elif kind == "security-profile":
+            self._p("-" * 60)
+            pol = data.get("policy")
+            self._p("Security policy               : "
+                    + ("-" if not pol else self._wlan_security_label(pol)))
+            self._p("Encryption                    : "
+                    + ("-" if not pol else "AES"))
+        elif kind == "vap-profile":
+            self._p("-" * 80)
+            self._p("Profile ID                                      : 0")
+            self._p("Service mode                                    : enable")
+            self._p("Type                                            : service")
+            self._p("Forward mode                                    : "
+                    + str(data.get("forward") or "direct-forward"))
+            self._p("Service VLAN ID                                 : "
+                    + str(data.get("vlan") or 0))
+        else:
+            self._p("-" * 87)
+            self._p("AP IP version              : all")
+            self._p("AP system profile          : default")
+            self._p(f"Regulatory domain profile  : {data.get('reg') or 'default'}")
+            self._p("WIDS profile               : default")
+            self._p("AP wired port profile")
+            for i in ("FE0", "FE1", "FE2", "FE3", "GE0", "XGE0"):
+                self._p(f" Interface {i:<14} : default")
 
     def _profile_list(self, kind):
+        cfg = self.cfg
+        entries = self._profile_entries(kind)
         if kind == "ssid-profile":
-            for n, p in self.cfg.ssid_profiles.items():
-                self._p(f'ssid-profile name {n}   ssid {p.get("ssid")}')
+            sep = "-" * 63
+            self._p(sep)
+            self._p("Profile name  Beacon 2.4G/5G/6G rate(Mbps)  Reference  SSID")
+            self._p(sep)
+            for n, p, is_def in entries:
+                ref = 1 if is_def or n == "default" else sum(
+                    1 for vp in cfg.vap_profiles.values()
+                    if str(vp.get("ssid_profile") or "") == n)
+                self._p(f"{n:<13} {'5.5/6/6':<35} {ref:<10} {p.get('ssid') or n}")
+            self._p(sep)
+            self._p(f"Total:{len(entries)}")
         elif kind == "security-profile":
-            for n, p in self.cfg.sec_profiles.items():
-                self._p(f'security-profile name {n}   '
-                        f'{security_line(p.get("policy") or "open", p.get("password") or "").strip()}')
+            sep = "-" * 60
+            self._p(sep)
+            self._p("Profile name                         Reference")
+            self._p(sep)
+            for n, _p, is_def in entries:
+                ref = 1 if is_def or n in ("default", "default-wds", "default-mesh") \
+                    else sum(1 for vp in cfg.vap_profiles.values()
+                             if str(vp.get("sec_profile") or "") == n)
+                self._p(f"{n:<36} {ref}")
+            self._p(sep)
+            self._p(f"Total: {len(entries)}")
         elif kind == "vap-profile":
-            for n, p in self.cfg.vap_profiles.items():
-                self._p(f'vap-profile name {n}  vlan {p.get("vlan")}  '
-                        f'ssid {p.get("ssid_profile")}  '
-                        f'sec {p.get("sec_profile")}')
+            self._p("FMode   : Forward mode")
+            self._p("STA U/D : Rate limit client up/down")
+            self._p("VAP U/D : Rate limit VAP up/down")
+            self._p("BR2G/5G/6G : Beacon 2.4G/5G/6G rate")
+            sep = "-" * 112
+            self._p(sep)
+            self._p("Name     FMode    Type     VLAN    AuthType  STA U/D(Kbps)  VAP U/D(Kbps)  BR2G/5G/6G(Mbps)  Reference  SSID")
+            self._p(sep)
+            for n, p, is_def in entries:
+                if is_def:
+                    self._p("default  direct   service  VLAN 1  -         -/-            -/-            5.5/6/6           0          HUAWEI-WLAN")
+                    continue
+                fwd = "tunnel" if "tunnel" in str(p.get("forward", "")) else "direct"
+                vlan = str(p.get("vlan") or 0)
+                auth = "-"
+                sec = cfg.sec_profiles.get(str(p.get("sec_profile") or "")) or {}
+                if sec.get("policy"):
+                    auth = self._wlan_security_label(sec["policy"])
+                ssid = "-"
+                sp = cfg.ssid_profiles.get(str(p.get("ssid_profile") or "")) or {}
+                if sp.get("ssid"):
+                    ssid = sp["ssid"]
+                ref = self._profile_refs(n)
+                self._p(f"{n:<9}{fwd:<9}service  VLAN {vlan:<2} "
+                        f"{auth:<10}-/-            -/-            5.5/6/6           "
+                        f"{ref:<10} {ssid}")
+            self._p(sep)
+            self._p(f"Total: {len(entries)}")
         else:
-            for n, g in self.cfg.ap_groups.items():
-                vaps = ",".join(v.get("profile", "") for v in
-                                (g.get("vaps") or []))
-                self._p(f'ap-group name {n}  vap {vaps}')
+            sep = "-" * 87
+            self._p(sep)
+            self._p("Name                                APs")
+            self._p(sep)
+            for n, _g, _d in entries:
+                cnt = sum(1 for apr in cfg.aps.values()
+                          if str(apr.get("group") or "default") == n)
+                self._p(f"{n:<36}{cnt}")
+            self._p(sep)
+            self._p(f"Total: {len(entries)}")
 
     # ---------- 帮助 ----------
     def _help_list(self, table, prefix, buf, pos):

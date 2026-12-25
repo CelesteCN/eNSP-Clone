@@ -435,6 +435,83 @@ class Tooltip:
             self._tip = None
 
 
+class DarkScrollbar(tk.Canvas):
+    """终端专用的窄深色滚动条（Tk 原生 Scrollbar 在 Windows 上会亮白）。"""
+
+    def __init__(self, master, command=None, width=15):
+        super().__init__(master, width=width, bg="#0b1117", bd=0,
+                         highlightthickness=0)
+        self.command = command
+        self.first = 0.0
+        self.last = 1.0
+        self._drag_y = None
+        self._drag_first = 0.0
+        self.bind("<Configure>", lambda _e: self._draw())
+        self.bind("<Button-1>", self._press)
+        self.bind("<B1-Motion>", self._drag)
+        self.bind("<ButtonRelease-1>", lambda _e: setattr(self, "_drag_y", None))
+        self.bind("<MouseWheel>", self._on_wheel)
+
+    def set(self, first, last):
+        try:
+            self.first = float(first)
+            self.last = float(last)
+        except Exception:
+            self.first, self.last = 0.0, 1.0
+        self._draw()
+
+    def _geom(self):
+        w = max(int(self.winfo_width()), 15)
+        h = max(int(self.winfo_height()), 1)
+        span = max(self.last - self.first, 0.0)
+        thumb = max(30, int(span * h))
+        if span >= 0.999:
+            thumb = h
+        top = int(self.first * h)
+        top = max(0, min(top, max(h - thumb, 0)))
+        return w, h, top, thumb, span
+
+    def _draw(self):
+        self.delete("all")
+        w, h, top, thumb, span = self._geom()
+        self.create_rectangle(0, 0, w, h, fill="#0b1117", outline="")
+        if span >= 0.999:
+            fill, outline, mark = "#1d2833", "#263441", "#526578"
+        else:
+            fill, outline, mark = "#33475a", "#4b6480", "#a7bbd0"
+        if span > 0:
+            self.create_rectangle(3, top + 2, w - 3, top + thumb - 2,
+                                  fill=fill, outline=outline)
+            cy = top + thumb // 2
+            for dy in (-4, 0, 4):
+                self.create_line(w // 2 - 2, cy + dy, w // 2 + 2, cy + dy,
+                                 fill=mark)
+
+    def _press(self, ev):
+        w, h, top, thumb, span = self._geom()
+        if span <= 0 or span >= 0.999:
+            return
+        if top <= ev.y <= top + thumb:
+            self._drag_y = ev.y
+            self._drag_first = self.first
+        else:
+            self.command("scroll", -1 if ev.y < top else 1, "pages")
+
+    def _drag(self, ev):
+        if self._drag_y is None or not self.command:
+            return
+        h = max(self.winfo_height(), 1)
+        span = max(self.last - self.first, 0.0)
+        first = self._drag_first + (ev.y - self._drag_y) / h
+        first = max(0.0, min(max(1.0 - span, 0.0), first))
+        self.command("moveto", first)
+
+    def _on_wheel(self, ev):
+        if not self.command:
+            return
+        self.command("scroll", -1 if ev.delta > 0 else 1, "units")
+
+
 class ConsoleWin(tk.Toplevel):
     """真正的终端窗口：黑底，直接在窗口里敲，VRP 回显，支持光标移动/翻页/颜色。"""
 
@@ -443,22 +520,25 @@ class ConsoleWin(tk.Toplevel):
         self.dev = dev
         self.master_app = master
         self.title(f"{dev['name']}")
-        self.geometry("900x560")
+        win_w, win_h = 1040, 660
+        self.geometry(f"{win_w}x{win_h}")
         try:
-            px = master.winfo_rootx() + max((master.winfo_width() - 900) // 2, 0)
-            py = master.winfo_rooty() + max((master.winfo_height() - 560) // 2, 0)
-            px = min(max(px, 0), self.winfo_screenwidth() - 908)
-            py = min(max(py, 0), self.winfo_screenheight() - 600)
-            self.geometry(f"900x560+{int(px)}+{int(py)}")
+            px = master.winfo_rootx() + max((master.winfo_width() - win_w) // 2, 0)
+            py = master.winfo_rooty() + max((master.winfo_height() - win_h) // 2, 0)
+            px = min(max(px, 0), max(self.winfo_screenwidth() - win_w - 8, 0))
+            py = min(max(py, 0), max(self.winfo_screenheight() - win_h - 60, 0))
+            self.geometry(f"{win_w}x{win_h}+{int(px)}+{int(py)}")
         except Exception:
             pass
-        self.minsize(500, 300)
-        self.configure(bg="#000000")
+        self.minsize(680, 420)
+        self.configure(bg="#111820")
         self.q = queue.Queue()
         self.ws = None
         self.alive = True
-        self.cols = 100
-        self.rows = 30
+        self.cols = 110
+        self.rows = 32
+        self._conn_state = "connecting"
+        self._conn_shown = None
         self.dirty = False
         self.last_size = (self.cols, self.rows)
         # AR 镜像首次启动会要求设置登录密码；这几个字段用于自动填，用户不用手输
@@ -493,59 +573,158 @@ class ConsoleWin(tk.Toplevel):
                                         history=self._hist_lines)
         self.stream = pyte.Stream(self.screen)
 
+        # 桌面终端外观：分层深色窗框 + 菜单/工具栏 + 会话标签 + 状态条。
+        # 参照 eNSP 的内嵌终端比例，不引入第三方主题或渐变。
+        CHROME_BG = "#131a21"
+        BAR_BG = "#1b242e"
+        TOOL_BG2 = "#202b37"
+        LINE = "#344250"
+        ACTIVE = "#348bf0"
+        TEXT = "#e8eef5"
+        MUTED = "#93a2b3"
+        self.syn_on = tk.BooleanVar(self, value=True)
+
+        # 1) 菜单栏
+        menubar = tk.Frame(self, bg=CHROME_BG, height=27)
+        menubar.pack(fill="x", side="top")
+        menubar.pack_propagate(False)
+        tk.Frame(menubar, bg=ACTIVE, width=3).pack(side="left", fill="y",
+                                                   padx=(8, 6), pady=5)
+        tk.Label(menubar, text=dev.get("name", "终端"), bg=CHROME_BG,
+                 fg="#c9d5e2", font=("Microsoft YaHei UI", 8, "bold")).pack(
+                     side="left", padx=(0, 12), pady=3)
+
+        def add_menu(label, entries):
+            mb = tk.Menubutton(menubar, text=label, bg=CHROME_BG, fg="#b9c7d6",
+                               activebackground="#263341", activeforeground="#ffffff",
+                               relief="flat", bd=0, highlightthickness=0,
+                               font=("Microsoft YaHei UI", 8), padx=8, pady=3)
+            menu = tk.Menu(mb, tearoff=0)
+            for ent in entries:
+                if ent is None:
+                    menu.add_separator()
+                elif isinstance(ent, tuple) and len(ent) == 2 and isinstance(ent[1], tk.BooleanVar):
+                    menu.add_checkbutton(label=ent[0], variable=ent[1],
+                                         command=self._toggle_syntax)
+                else:
+                    label_, fn = ent
+                    menu.add_command(label=label_, command=fn)
+            mb.configure(menu=menu)
+            mb.pack(side="left")
+
+        add_menu("会话", [("保存日志", lambda: self.save_cli_log()), None,
+                           ("关闭终端", lambda: self._on_close())])
+        add_menu("编辑", [("复制", lambda: self.copy_sel()),
+                           ("粘贴", lambda: self.paste_clip())])
+        add_menu("视图", [("语法高亮", self.syn_on), None,
+                           ("清屏", lambda: self.clear_screen())])
+        tk.Frame(self, bg="#0b1016", height=1).pack(fill="x", side="top")
+
+        # 2) 会话标签条
+        head = tk.Frame(self, bg=BAR_BG, height=40)
+        head.pack(fill="x", side="top")
+        head.pack_propagate(False)
+        kind = str(dev.get("type") or "").lower()
+        badge_map = {
+            "router": "AR", "ar": "AR", "switch": "SW", "s": "SW",
+            "wireless": "AC", "ac": "AC", "ap": "AP", "pc": "PC",
+            "sta": "STA", "cloud": "CL", "firewall": "FW", "usg": "FW",
+            "ne": "NE", "ce": "CE", "qemu": "VM",
+        }
+        badge = badge_map.get(kind)
+        if not badge:
+            badge = (kind[:2].upper() if kind else "DEV")
+        tk.Label(head, text=badge, bg="#2b3a4b", fg="#d7e6f6",
+                 font=("Segoe UI", 8, "bold"), width=3, pady=3).pack(
+                     side="left", padx=(10, 8), pady=8)
+        chip = tk.Frame(head, bg="#0d1319", highlightbackground="#2f4052",
+                        highlightthickness=1)
+        chip.pack(side="left", pady=(6, 0), anchor="s")
+        tk.Frame(chip, bg=ACTIVE, height=2).pack(fill="x", side="top")
+        tabrow = tk.Frame(chip, bg="#0d1319")
+        tabrow.pack(fill="x")
+        tk.Label(tabrow, text=dev["name"], bg="#0d1319", fg=TEXT,
+                 font=("Microsoft YaHei UI", 9, "bold")).pack(
+                     side="left", padx=(12, 10), pady=5)
+        xlab = tk.Label(tabrow, text="×", bg="#0d1319", fg="#7f8fa1",
+                        font=("Segoe UI", 10), cursor="hand2")
+        xlab.pack(side="left", padx=(0, 8), pady=3)
+        xlab.bind("<Button-1>", lambda e: self._on_close())
+        tk.Frame(head, bg=BAR_BG).pack(side="left", fill="both", expand=True)
+        self.lbl_conn = tk.Label(head, text="● 连接中…", bg=BAR_BG, fg="#d99518",
+                                 font=("Microsoft YaHei UI", 8))
+        self.lbl_conn.pack(side="right", padx=12, pady=8)
+        tk.Frame(self, bg="#0b1016", height=1).pack(fill="x", side="top")
+
+        # 3) 工具栏
+        tool = tk.Frame(self, bg=TOOL_BG2, height=38)
+        tool.pack(fill="x", side="top")
+        tool.pack_propagate(False)
+
+        def tool_button(text, command):
+            b = tk.Button(tool, text=text, command=command, relief="flat", bd=0,
+                          bg=TOOL_BG2, fg="#d6e0ea", activebackground="#314151",
+                          activeforeground="#ffffff", highlightthickness=0,
+                          font=("Microsoft YaHei UI", 9), padx=13, pady=7,
+                          cursor="hand2")
+            b.pack(side="left", padx=(3, 0), pady=4)
+            b.bind("<Enter>", lambda e, w=b: w.configure(bg="#2c3b4a"))
+            b.bind("<Leave>", lambda e, w=b: w.configure(bg=TOOL_BG2))
+            return b
+
+        tool_button("复制", lambda: self.copy_sel())
+        tool_button("粘贴", lambda: self.paste_clip())
+        tool_button("清屏", self.clear_screen)
+        tk.Frame(tool, bg=LINE, width=1).pack(side="left", fill="y",
+                                               padx=8, pady=7)
+        chk = tk.Checkbutton(
+            tool, text="语法高亮", variable=self.syn_on,
+            command=self._toggle_syntax, bg=TOOL_BG2, fg="#b7c5d4",
+            activebackground=TOOL_BG2, activeforeground="#ffffff",
+            selectcolor="#2a3949", highlightthickness=0, bd=0,
+            font=("Microsoft YaHei UI", 8), padx=6, pady=5, cursor="hand2")
+        chk.pack(side="left", padx=2, pady=5)
+        self.lbl_hint = tk.Label(tool, text="右键可复制 / 粘贴", bg=TOOL_BG2,
+                                 fg="#8395a8", font=("Microsoft YaHei UI", 8))
+        self.lbl_hint.pack(side="right", padx=12)
+        tk.Frame(self, bg="#0b1016", height=1).pack(fill="x", side="top")
+
+        # 4) 终端显示区：外框留 5px 深色边，内嵌纯黑屏面与细滚动条
+        body = tk.Frame(self, bg=CHROME_BG, padx=5, pady=5)
+        pane = tk.Frame(body, bg="#000000", highlightbackground="#3a4a5a",
+                        highlightthickness=1)
+        pane.pack(fill="both", expand=True)
         self.text = tk.Text(
-            self, bg=self.cli_bg, fg=self.cli_fg, insertbackground=self.cli_fg,
+            pane, bg=self.cli_bg, fg=self.cli_fg, insertbackground=self.cli_fg,
             selectbackground=terminal_style.SELECT_BG,
             selectforeground=terminal_style.SELECT_FG,
             wrap="none", bd=0, highlightthickness=0,
-            font=self.font, cursor="xterm", padx=6, pady=4, undo=False,
-            spacing1=0, spacing3=0, insertwidth=0,
+            font=self.font, cursor="xterm", padx=14, pady=12, undo=False,
+            spacing1=1, spacing3=1, insertwidth=0,
         )
         terminal_style.configure(self.text, font=self.font,
                                  bg=self.cli_bg, fg=self.cli_fg)
         self.text.configure(insertwidth=0)
-        self.syn_on = tk.BooleanVar(self, value=True)
 
-        # MobaXterm 风格：深色标签条 + 细滚动条 + 底部状态条
-        head = tk.Frame(self, bg="#1e1e1e")
-        head.pack(fill="x", side="top")
-        chip = tk.Frame(head, bg="#2d2d2d", highlightthickness=0)
-        chip.pack(side="left", padx=(8, 0), pady=(6, 0))
-        tk.Label(chip, text=dev["name"], bg="#2d2d2d", fg="#e6e6e6",
-                 font=("Microsoft YaHei", 9)).pack(side="left", padx=(10, 8),
-                                                    pady=4)
-        tk.Frame(chip, bg="#ff8c00", width=3).pack(side="left", fill="y")
-        xlab = tk.Label(chip, text="x", bg="#2d2d2d", fg="#9aa0a6",
-                        font=("Segoe UI", 9))
-        xlab.pack(side="left", padx=(8, 8))
-        xlab.bind("<Button-1>", lambda e: self._on_close())
-        tk.Frame(head, bg="#333333", height=1).pack(fill="x", side="bottom")
-
-        foot = tk.Frame(self, bg="#1e1e1e")
-        foot.pack(fill="x", side="bottom")
-        tk.Frame(foot, bg="#333333", height=1).pack(fill="x", side="top")
-        tk.Button(foot, text="清屏", command=self.clear_screen, relief="flat",
-                  bg="#2d2d2d", fg="#d0d0d0", activebackground="#3a3a3a",
-                  activeforeground="#ffffff", bd=0,
-                  font=("Microsoft YaHei", 9), padx=10, pady=2).pack(
-                      side="left", padx=8, pady=5)
-        tk.Checkbutton(
-            foot, text="语法高亮", variable=self.syn_on,
-            command=self._toggle_syntax, bg="#1e1e1e", fg="#9aa0a6",
-            activebackground="#1e1e1e", activeforeground="#e6e6e6",
-            selectcolor="#2d2d2d", bd=0, highlightthickness=0,
-            font=("Microsoft YaHei", 8)).pack(side="left", padx=(0, 8))
-        self.lbl_hint = tk.Label(foot, text="", bg="#1e1e1e", fg="#6f7780",
-                                 font=("Microsoft YaHei", 8))
-        self.lbl_hint.pack(side="left", padx=6)
-
-        self.scroll = tk.Scrollbar(
-            self, orient="vertical", command=self.text.yview, width=12,
-            bg="#1e1e1e", troughcolor="#0a0a0a", activebackground="#3a3a3a",
-            bd=0, highlightthickness=0, relief="flat")
+        self.scroll = DarkScrollbar(pane, command=self.text.yview, width=15)
         self.scroll.pack(side="right", fill="y")
         self.text.configure(yscrollcommand=self.scroll.set)
-        self.text.pack(fill="both", expand=True)
+        self.text.pack(side="left", fill="both", expand=True)
+
+        # 5) 底部状态条
+        foot = tk.Frame(self, bg=CHROME_BG, height=28)
+        foot.pack(fill="x", side="bottom")
+        foot.pack_propagate(False)
+        tk.Frame(foot, bg="#0b1016", height=1).pack(fill="x", side="top")
+        self.lbl_foot = tk.Label(foot, text="就绪", bg=CHROME_BG, fg="#9fb0c2",
+                                 font=("Microsoft YaHei UI", 8))
+        self.lbl_foot.pack(side="left", padx=10, pady=4)
+        self.lbl_size = tk.Label(foot, text=f"UTF-8  |  {self.cols}×{self.rows}",
+                                 bg=CHROME_BG, fg="#7f91a4",
+                                 font=("Consolas", 8))
+        self.lbl_size.pack(side="right", padx=10, pady=4)
+        # 状态条先占位，终端区再吃剩余高度，避免底部状态条被挤出窗口
+        body.pack(fill="both", expand=True)
 
         self.text.tag_configure("cur", background=self.cli_fg, foreground=self.cli_bg)
         self.text.tag_configure("bold", font=(self.font.actual("family"),
@@ -585,10 +764,28 @@ class ConsoleWin(tk.Toplevel):
             except Exception:
                 pass
 
+        self._refresh_conn_status()
         self.protocol("WM_DELETE_WINDOW", self._on_close)
         self.after(100, self.text.focus_force)
         threading.Thread(target=self.loop, daemon=True).start()
         self.after(60, self.pump)
+
+    def _refresh_conn_status(self):
+        state = getattr(self, "_conn_state", "connecting")
+        if state == getattr(self, "_conn_shown", None):
+            return
+        self._conn_shown = state
+        if state == "online":
+            text, color, foot = "● 已连接", "#45c46a", "就绪｜控制台已连接"
+        elif state == "retry":
+            text, color, foot = "● 重新连接中…", "#d99518", "连接断开，正在重连…"
+        else:
+            text, color, foot = "● 连接中…", "#d99518", "正在连接设备控制台…"
+        try:
+            self.lbl_conn.config(text=text, fg=color)
+            self.lbl_foot.config(text=foot)
+        except Exception:
+            pass
 
     # ---------- 网络 ----------
     def loop(self):
@@ -600,6 +797,7 @@ class ConsoleWin(tk.Toplevel):
             try:
                 self.ws = websocket.create_connection(
                     f"ws://127.0.0.1:8010/ws/console/{self.dev['id']}", timeout=5)
+                self._conn_state = "online"
                 self._send_json({"t": "r", "r": self.rows, "c": self.cols})
                 if told:
                     told = False
@@ -622,6 +820,7 @@ class ConsoleWin(tk.Toplevel):
             except Exception as e:
                 if not self.alive:
                     break
+                self._conn_state = "retry"
                 if not told:
                     told = True
                     self.q.put(f"\r\n\x1b[33m[控制台断开] {e}，1 秒后重连…\x1b[0m\r\n")
@@ -678,6 +877,7 @@ class ConsoleWin(tk.Toplevel):
                 pass
         if self.dirty:
             self.render()
+        self._refresh_conn_status()
         if self.alive:
             self.after(50, self.pump)
 
@@ -830,14 +1030,19 @@ class ConsoleWin(tk.Toplevel):
 
     def apply_size(self):
         self._rsz = None
-        w = self.text.winfo_width() - 16
-        h = self.text.winfo_height() - 10
+        # Text 的 padx=14 / pady=12 已占去内部空间，列数按实际可用区算
+        w = max(self.text.winfo_width() - 34, 1)
+        h = max(self.text.winfo_height() - 30, 1)
         cols = max(40, min(240, w // self.char_w))
         rows = max(10, min(80, h // self.line_h))
         if (cols, rows) == self.last_size:
             return
         self.last_size = (cols, rows)
         self.cols, self.rows = cols, rows
+        try:
+            self.lbl_size.config(text=f"UTF-8  |  {cols}×{rows}")
+        except Exception:
+            pass
         try:
             # 不用 screen.resize：缩小时 pyte 会丢掉整屏内容，放大再缩小
             # 就会在中间留下大片空白。按新尺寸重建屏幕，内容保持连续。
