@@ -3,6 +3,23 @@
 本项目采用 [语义化版本](https://semver.org/lang/zh-CN/)。
 每个正式版本同时在 GitHub Releases 发布完整说明。
 
+## [未发布]
+
+### 修复与对齐
+
+- **AC6508 真机回显对齐**（依据公开的 2026-12-23 / 2026-12-25 只读采集样本）：
+  - `display port vlan` 默认 12 个物理口（GE0/0/1–10 + XGE0/0/1–2）为 `hybrid` / PVID 1；
+  - `display vlan` 与 `display vlan 1` 采用 AC6508 汇总表和 `Untagged Port` / `Active Untag Port` / `Interface Physical` 详情；不存在的 VLAN 返回 `Error: The VLAN does not exist.`；
+  - `display ip pool` 默认输出 `IP address Statistic` 统计，`display ip pool name <不存在>` 返回 `Info: This pool does not exist.`；
+  - 默认 SSID / 安全 / VAP / AP 组模板及 `display ... all` 表格式对齐真机；无参 profile 查询返回 `Incomplete command`，模板不存在返回对应 `Info` 提示；
+  - `display wlan all` / `display wlan <id>` 标记为 AC6508 不支持，`display radio all` 改为 AP 射频运行状态表。
+- **桌面端终端外观改进**：会话窗口改为分层深色窗框（菜单栏、会话标签、工具栏、终端显示区和底部状态条），使用深色自绘滚动条、更宽的终端留白与 UTF-8 窗口尺寸显示，连接状态实时提示。
+- **测试**：新增 AC6508 12 月 25 日回显对齐用例；桌面冒烟增加终端外观检查。
+
+### 已知限制
+
+- 有 AP/STA 在线的动态表格与配置后地址池统计仍为本地近似；M7 / DEF-010 / M9 结论不变。
+
 ## [1.0.0] - 2026-12-21
 
 首个正式稳定版本。
