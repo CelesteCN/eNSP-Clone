@@ -131,6 +131,21 @@ STATE_ERR = "#c94a4a"
 COVER_RING = "#cfe0f2"
 COVER_FILL = "#f2f7fc"
 
+# ---- 终端窗口令牌（暖石墨机壳 + 暖白文字 + 低饱和语义色）----
+CONSOLE_CHROME = "#17191C"
+CONSOLE_BAR = "#1C1F22"
+CONSOLE_TAB = "#24282C"
+CONSOLE_RECESS = "#111315"
+CONSOLE_LINE = "#2E3237"
+CONSOLE_BORDER = "#34383D"
+CONSOLE_HOVER = "#2A2E32"
+CONSOLE_TEXT = "#E4E1DA"
+CONSOLE_TEXT_SUB = "#B4B0A6"
+CONSOLE_TEXT_MUT = "#9D9990"
+CONSOLE_ACCENT = "#4C8FD6"
+CONSOLE_OK = "#7FB38A"
+CONSOLE_WARN = "#D0A45C"
+
 # 界面基准尺寸（逻辑像素，实际按 DPI 缩放）
 TOOLBAR_H = 38
 TOOL_ICON = 24
@@ -269,6 +284,7 @@ def load_settings():
                 data.update(saved)
     except Exception:
         pass
+    terminal_style.migrate_legacy_colors(data)
     return data
 
 
@@ -438,8 +454,9 @@ class Tooltip:
 class DarkScrollbar(tk.Canvas):
     """终端专用的窄深色滚动条（Tk 原生 Scrollbar 在 Windows 上会亮白）。"""
 
-    def __init__(self, master, command=None, width=15):
-        super().__init__(master, width=width, bg="#0b1117", bd=0,
+    def __init__(self, master, command=None, width=15, bg=None):
+        self.bg_color = bg or terminal_style.BG
+        super().__init__(master, width=width, bg=self.bg_color, bd=0,
                          highlightthickness=0)
         self.command = command
         self.first = 0.0
@@ -474,11 +491,11 @@ class DarkScrollbar(tk.Canvas):
     def _draw(self):
         self.delete("all")
         w, h, top, thumb, span = self._geom()
-        self.create_rectangle(0, 0, w, h, fill="#0b1117", outline="")
+        self.create_rectangle(0, 0, w, h, fill=self.bg_color, outline="")
         if span >= 0.999:
-            fill, outline, mark = "#1d2833", "#263441", "#526578"
+            fill, outline, mark = "#1D2023", "#292D31", "#454A4F"
         else:
-            fill, outline, mark = "#33475a", "#4b6480", "#a7bbd0"
+            fill, outline, mark = "#3B3F43", "#575C61", "#B4B0A6"
         if span > 0:
             self.create_rectangle(3, top + 2, w - 3, top + thumb - 2,
                                   fill=fill, outline=outline)
@@ -531,7 +548,7 @@ class ConsoleWin(tk.Toplevel):
         except Exception:
             pass
         self.minsize(680, 420)
-        self.configure(bg="#111820")
+        self.configure(bg=CONSOLE_CHROME)
         self.q = queue.Queue()
         self.ws = None
         self.alive = True
@@ -573,32 +590,31 @@ class ConsoleWin(tk.Toplevel):
                                         history=self._hist_lines)
         self.stream = pyte.Stream(self.screen)
 
-        # 桌面终端外观：分层深色窗框 + 菜单/工具栏 + 会话标签 + 状态条。
-        # 参照 eNSP 的内嵌终端比例，不引入第三方主题或渐变。
-        CHROME_BG = "#131a21"
-        BAR_BG = "#1b242e"
-        TOOL_BG2 = "#202b37"
-        LINE = "#344250"
-        ACTIVE = "#348bf0"
-        TEXT = "#e8eef5"
-        MUTED = "#93a2b3"
+        # 桌面终端外观：中性暖石墨机壳 + 暖白文字；不再用蓝灰分层色块。
+        # 蓝色只留给当前会话标签，其余层次靠间距、字色和 1px 分隔线。
+        CHROME_BG = CONSOLE_CHROME
+        BAR_BG = CONSOLE_BAR
+        TOOL_BG2 = CONSOLE_BAR
+        LINE = CONSOLE_LINE
+        ACTIVE = CONSOLE_ACCENT
+        TEXT = CONSOLE_TEXT
+        SECONDARY = CONSOLE_TEXT_SUB
+        MUTED = CONSOLE_TEXT_MUT
         self.syn_on = tk.BooleanVar(self, value=True)
 
         # 1) 菜单栏
-        menubar = tk.Frame(self, bg=CHROME_BG, height=27)
+        menubar = tk.Frame(self, bg=CHROME_BG, height=28)
         menubar.pack(fill="x", side="top")
         menubar.pack_propagate(False)
-        tk.Frame(menubar, bg=ACTIVE, width=3).pack(side="left", fill="y",
-                                                   padx=(8, 6), pady=5)
         tk.Label(menubar, text=dev.get("name", "终端"), bg=CHROME_BG,
-                 fg="#c9d5e2", font=("Microsoft YaHei UI", 8, "bold")).pack(
-                     side="left", padx=(0, 12), pady=3)
+                 fg=SECONDARY, font=("Microsoft YaHei UI", 9), padx=8).pack(
+                     side="left", padx=(4, 6), pady=3)
 
         def add_menu(label, entries):
-            mb = tk.Menubutton(menubar, text=label, bg=CHROME_BG, fg="#b9c7d6",
-                               activebackground="#263341", activeforeground="#ffffff",
+            mb = tk.Menubutton(menubar, text=label, bg=CHROME_BG, fg=SECONDARY,
+                               activebackground=CONSOLE_HOVER, activeforeground=TEXT,
                                relief="flat", bd=0, highlightthickness=0,
-                               font=("Microsoft YaHei UI", 8), padx=8, pady=3)
+                               font=("Microsoft YaHei UI", 9), padx=9, pady=4)
             menu = tk.Menu(mb, tearoff=0)
             for ent in entries:
                 if ent is None:
@@ -618,7 +634,7 @@ class ConsoleWin(tk.Toplevel):
                            ("粘贴", lambda: self.paste_clip())])
         add_menu("视图", [("语法高亮", self.syn_on), None,
                            ("清屏", lambda: self.clear_screen())])
-        tk.Frame(self, bg="#0b1016", height=1).pack(fill="x", side="top")
+        tk.Frame(self, bg=LINE, height=1).pack(fill="x", side="top")
 
         # 2) 会话标签条
         head = tk.Frame(self, bg=BAR_BG, height=40)
@@ -634,27 +650,30 @@ class ConsoleWin(tk.Toplevel):
         badge = badge_map.get(kind)
         if not badge:
             badge = (kind[:2].upper() if kind else "DEV")
-        tk.Label(head, text=badge, bg="#2b3a4b", fg="#d7e6f6",
+        tk.Label(head, text=badge, bg=CONSOLE_TAB, fg=TEXT,
                  font=("Segoe UI", 8, "bold"), width=3, pady=3).pack(
-                     side="left", padx=(10, 8), pady=8)
-        chip = tk.Frame(head, bg="#0d1319", highlightbackground="#2f4052",
+                     side="left", padx=(12, 8), pady=8)
+        chip = tk.Frame(head, bg=CONSOLE_RECESS, highlightbackground=CONSOLE_BORDER,
                         highlightthickness=1)
-        chip.pack(side="left", pady=(6, 0), anchor="s")
-        tk.Frame(chip, bg=ACTIVE, height=2).pack(fill="x", side="top")
-        tabrow = tk.Frame(chip, bg="#0d1319")
+        chip.pack(side="left", pady=(5, 0), anchor="s")
+        tabrow = tk.Frame(chip, bg=CONSOLE_RECESS)
         tabrow.pack(fill="x")
-        tk.Label(tabrow, text=dev["name"], bg="#0d1319", fg=TEXT,
+        tk.Label(tabrow, text=dev["name"], bg=CONSOLE_RECESS, fg=TEXT,
                  font=("Microsoft YaHei UI", 9, "bold")).pack(
                      side="left", padx=(12, 10), pady=5)
-        xlab = tk.Label(tabrow, text="×", bg="#0d1319", fg="#7f8fa1",
+        xlab = tk.Label(tabrow, text="×", bg=CONSOLE_RECESS, fg=MUTED,
                         font=("Segoe UI", 10), cursor="hand2")
         xlab.pack(side="left", padx=(0, 8), pady=3)
         xlab.bind("<Button-1>", lambda e: self._on_close())
+        xlab.bind("<Enter>", lambda e: xlab.configure(fg=TEXT, bg=CONSOLE_HOVER))
+        xlab.bind("<Leave>", lambda e: xlab.configure(fg=MUTED, bg=CONSOLE_RECESS))
+        tk.Frame(tabrow, bg=ACTIVE, height=2).place(
+            relx=0, rely=1.0, relwidth=1.0, height=2, anchor="sw")
         tk.Frame(head, bg=BAR_BG).pack(side="left", fill="both", expand=True)
-        self.lbl_conn = tk.Label(head, text="● 连接中…", bg=BAR_BG, fg="#d99518",
+        self.lbl_conn = tk.Label(head, text="● 连接中…", bg=BAR_BG, fg=CONSOLE_WARN,
                                  font=("Microsoft YaHei UI", 8))
         self.lbl_conn.pack(side="right", padx=12, pady=8)
-        tk.Frame(self, bg="#0b1016", height=1).pack(fill="x", side="top")
+        tk.Frame(self, bg=LINE, height=1).pack(fill="x", side="top")
 
         # 3) 工具栏
         tool = tk.Frame(self, bg=TOOL_BG2, height=38)
@@ -663,12 +682,12 @@ class ConsoleWin(tk.Toplevel):
 
         def tool_button(text, command):
             b = tk.Button(tool, text=text, command=command, relief="flat", bd=0,
-                          bg=TOOL_BG2, fg="#d6e0ea", activebackground="#314151",
-                          activeforeground="#ffffff", highlightthickness=0,
+                          bg=TOOL_BG2, fg=SECONDARY, activebackground=CONSOLE_HOVER,
+                          activeforeground=TEXT, highlightthickness=0,
                           font=("Microsoft YaHei UI", 9), padx=13, pady=7,
                           cursor="hand2")
             b.pack(side="left", padx=(3, 0), pady=4)
-            b.bind("<Enter>", lambda e, w=b: w.configure(bg="#2c3b4a"))
+            b.bind("<Enter>", lambda e, w=b: w.configure(bg=CONSOLE_HOVER))
             b.bind("<Leave>", lambda e, w=b: w.configure(bg=TOOL_BG2))
             return b
 
@@ -679,19 +698,19 @@ class ConsoleWin(tk.Toplevel):
                                                padx=8, pady=7)
         chk = tk.Checkbutton(
             tool, text="语法高亮", variable=self.syn_on,
-            command=self._toggle_syntax, bg=TOOL_BG2, fg="#b7c5d4",
-            activebackground=TOOL_BG2, activeforeground="#ffffff",
-            selectcolor="#2a3949", highlightthickness=0, bd=0,
+            command=self._toggle_syntax, bg=TOOL_BG2, fg=SECONDARY,
+            activebackground=CONSOLE_HOVER, activeforeground=TEXT,
+            selectcolor=CONSOLE_TAB, highlightthickness=0, bd=0,
             font=("Microsoft YaHei UI", 8), padx=6, pady=5, cursor="hand2")
         chk.pack(side="left", padx=2, pady=5)
         self.lbl_hint = tk.Label(tool, text="右键可复制 / 粘贴", bg=TOOL_BG2,
-                                 fg="#8395a8", font=("Microsoft YaHei UI", 8))
+                                 fg=MUTED, font=("Microsoft YaHei UI", 8))
         self.lbl_hint.pack(side="right", padx=12)
-        tk.Frame(self, bg="#0b1016", height=1).pack(fill="x", side="top")
+        tk.Frame(self, bg=LINE, height=1).pack(fill="x", side="top")
 
-        # 4) 终端显示区：外框留 5px 深色边，内嵌纯黑屏面与细滚动条
+        # 4) 终端显示区：外框留 5px 深色边，内嵌石墨屏面与中性细滚动条
         body = tk.Frame(self, bg=CHROME_BG, padx=5, pady=5)
-        pane = tk.Frame(body, bg="#000000", highlightbackground="#3a4a5a",
+        pane = tk.Frame(body, bg=self.cli_bg, highlightbackground=CONSOLE_BORDER,
                         highlightthickness=1)
         pane.pack(fill="both", expand=True)
         self.text = tk.Text(
@@ -706,7 +725,8 @@ class ConsoleWin(tk.Toplevel):
                                  bg=self.cli_bg, fg=self.cli_fg)
         self.text.configure(insertwidth=0)
 
-        self.scroll = DarkScrollbar(pane, command=self.text.yview, width=15)
+        self.scroll = DarkScrollbar(pane, command=self.text.yview, width=15,
+                                    bg=self.cli_bg)
         self.scroll.pack(side="right", fill="y")
         self.text.configure(yscrollcommand=self.scroll.set)
         self.text.pack(side="left", fill="both", expand=True)
@@ -715,12 +735,12 @@ class ConsoleWin(tk.Toplevel):
         foot = tk.Frame(self, bg=CHROME_BG, height=28)
         foot.pack(fill="x", side="bottom")
         foot.pack_propagate(False)
-        tk.Frame(foot, bg="#0b1016", height=1).pack(fill="x", side="top")
-        self.lbl_foot = tk.Label(foot, text="就绪", bg=CHROME_BG, fg="#9fb0c2",
+        tk.Frame(foot, bg=LINE, height=1).pack(fill="x", side="top")
+        self.lbl_foot = tk.Label(foot, text="就绪", bg=CHROME_BG, fg=SECONDARY,
                                  font=("Microsoft YaHei UI", 8))
         self.lbl_foot.pack(side="left", padx=10, pady=4)
         self.lbl_size = tk.Label(foot, text=f"UTF-8  |  {self.cols}×{self.rows}",
-                                 bg=CHROME_BG, fg="#7f91a4",
+                                 bg=CHROME_BG, fg=MUTED,
                                  font=("Consolas", 8))
         self.lbl_size.pack(side="right", padx=10, pady=4)
         # 状态条先占位，终端区再吃剩余高度，避免底部状态条被挤出窗口
@@ -729,10 +749,7 @@ class ConsoleWin(tk.Toplevel):
         self.text.tag_configure("cur", background=self.cli_fg, foreground=self.cli_bg)
         self.text.tag_configure("bold", font=(self.font.actual("family"),
                                              self.font.actual("size"), "bold"))
-        for i, c in enumerate(("#000000", "#cd3131", "#0dbc79", "#e5e510",
-                               "#2472c8", "#bc3fbc", "#00ffff", "#e5e5e5",
-                               "#666666", "#f14c4c", "#23d18b", "#f5f543",
-                               "#3b8eea", "#d670d6", "#00ffff", "#ffffff")):
+        for i, c in enumerate(terminal_style.ANSI_COLORS):
             self.text.tag_configure(f"fg{i}", foreground=c)
 
         self.text.bind("<Key>", self.on_key)
@@ -776,11 +793,11 @@ class ConsoleWin(tk.Toplevel):
             return
         self._conn_shown = state
         if state == "online":
-            text, color, foot = "● 已连接", "#45c46a", "就绪｜控制台已连接"
+            text, color, foot = "● 已连接", CONSOLE_OK, "就绪｜控制台已连接"
         elif state == "retry":
-            text, color, foot = "● 重新连接中…", "#d99518", "连接断开，正在重连…"
+            text, color, foot = "● 重新连接中…", CONSOLE_WARN, "连接断开，正在重连…"
         else:
-            text, color, foot = "● 连接中…", "#d99518", "正在连接设备控制台…"
+            text, color, foot = "● 连接中…", CONSOLE_WARN, "正在连接设备控制台…"
         try:
             self.lbl_conn.config(text=text, fg=color)
             self.lbl_foot.config(text=foot)
@@ -1810,8 +1827,8 @@ class App(tk.Tk):
         cli_family = tk.StringVar(value=st.get("cli_font_family", "Courier New"))
         cli_size = tk.IntVar(value=int(st.get("cli_font_size", 10)))
         cli_style = tk.StringVar(value=st.get("cli_font_style", "Normal"))
-        cli_fg = tk.StringVar(value=st.get("cli_fg", "#ffff00"))
-        cli_bg = tk.StringVar(value=st.get("cli_bg", "#000000"))
+        cli_fg = tk.StringVar(value=st.get("cli_fg", terminal_style.FG))
+        cli_bg = tk.StringVar(value=st.get("cli_bg", terminal_style.BG))
 
         ttk.Label(cli_box, text="字体：").grid(row=0, column=0, sticky="e", pady=6)
         cli_desc = tk.StringVar()

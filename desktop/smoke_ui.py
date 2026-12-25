@@ -1,12 +1,6 @@
 # -*- coding: utf-8 -*-
 """界面冒烟：放置、命中、拖动、框选、选中、删除、缩放、连线、重绘都不报错。"""
 import os, sys, traceback
-
-try:
-    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
-except Exception:
-    pass
 from types import SimpleNamespace
 
 
@@ -269,6 +263,13 @@ def step_offline_profiles():
     assert ensp_app.App.IFACE_SPEC["ap"][0] == "MultiGE0/0/"
 
 def step_console_chrome():
+    ts = ensp_app.terminal_style
+    # 旧默认黑底/亮灰字应迁移到暖石墨配色；用户自定义颜色不受影响。
+    migrated = ts.migrate_legacy_colors({"cli_fg": ts.LEGACY_DEFAULT_FG,
+                                         "cli_bg": ts.LEGACY_DEFAULT_BG})
+    assert migrated["cli_fg"] == ts.FG and migrated["cli_bg"] == ts.BG
+    custom = {"cli_fg": "#FFAA00", "cli_bg": "#000000"}
+    assert ts.migrate_legacy_colors(dict(custom)) == custom
     old_loop = ensp_app.ConsoleWin.loop
     ensp_app.ConsoleWin.loop = lambda self: None
     try:
@@ -278,10 +279,24 @@ def step_console_chrome():
         win._conn_state = "online"
         win._refresh_conn_status()
         assert "已连接" in win.lbl_conn.cget("text"), win.lbl_conn.cget("text")
+        assert win.lbl_conn.cget("fg") == ensp_app.CONSOLE_OK
         assert win.scroll.__class__.__name__ == "DarkScrollbar"
-        assert win.text.cget("bg") == ensp_app.terminal_style.BG
+        assert win.scroll.bg_color == ts.BG
+        assert win.cget("bg") == ensp_app.CONSOLE_CHROME
+        assert win.text.cget("bg") == ts.BG == "#111315"
+        assert win.text.cget("fg") == ts.FG == "#E4E1DA"
         assert win.text.cget("padx") == 14
         assert win.lbl_foot.cget("text").startswith("就绪")
+        for tag, want in (("syn_prompt", ts.PROMPT_COLOR),
+                          ("syn_ip", ts.IP_COLOR),
+                          ("syn_mac", ts.IP_COLOR),
+                          ("syn_url", ts.URL_COLOR),
+                          ("syn_err", ts.ERROR_COLOR),
+                          ("syn_warn", ts.WARNING_COLOR),
+                          ("syn_ok", ts.OK_COLOR)):
+            assert win.text.tag_cget(tag, "foreground") == want, (tag, want)
+        assert len(ts.ANSI_COLORS) == 16
+        assert win.text.tag_cget("fg1", "foreground") == ts.ANSI_COLORS[1]
         win.clear_screen()
         win.destroy()
     finally:
