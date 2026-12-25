@@ -1,0 +1,12 @@
+<AC6508>  display vap-profile all
+FMode   : Forward mode
+STA U/D : Rate limit client up/down
+VAP U/D : Rate limit VAP up/down
+BR2G/5G/6G : Beacon 2.4G/5G/6G rate
+----------------------------------------------------------------------------------------------------------------
+Name     FMode    Type     VLAN    AuthType  STA U/D(Kbps)  VAP U/D(Kbps)  BR2G/5G/6G(Mbps)  Reference  SSID
+----------------------------------------------------------------------------------------------------------------
+default  direct   service  VLAN 1  -         -/-            -/-            5.5/6/6           0          HUAWEI-WLAN
+----------------------------------------------------------------------------------------------------------------
+Total: 1
+<AC6508>

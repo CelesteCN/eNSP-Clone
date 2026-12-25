@@ -1,0 +1,228 @@
+{
+  "schema": 1,
+  "capture_id": "ac6508-2026-12-25",
+  "device": {
+    "model": "AC6508",
+    "software": "VRP (R) software, Version 5.170 (AC6508 V200R022C00SPC100)",
+    "sdram_mb": 4096,
+    "flash_mb": 1024
+  },
+  "capture_date": "2026-12-25",
+  "capture_time_local": "12:22-12:32 +08:00",
+  "access": "Serial console COM3, 9600 8N1; read-only queries and ? help lookups only",
+  "state": "Default/unconfigured state; 0 APs, 0 VAPs, 0 stations; ended at <AC6508> user view; no configuration changed",
+  "safety": "No configuration writes, save, reset, reboot, upgrade, or firmware/image access",
+  "privacy": "No IP addresses, MAC addresses, credentials, serial numbers, or organization identifiers",
+  "evidence_scope": "Real-device read-only CLI capture for output-format and help-text reference; not a complete compatibility acceptance",
+  "related_capture": "docs/device-captures/ac6508-2026-12-23/",
+  "not_captured": [
+    "Configured-state WLAN/AP/VAP/station/pool outputs: device is in default state and no configuration was written",
+    "display ap-type all | no-more: rejected with Too many parameters found at '^' position.; pagination via space was used instead",
+    "display wlan all / display wlan 1: unsupported on AC6508, error echoes recorded in the 2026-12-23 capture"
+  ],
+  "files": [
+    {
+      "file": "raw/24-display-vap-profile-all.txt",
+      "command": "display vap-profile all",
+      "bytes": 756,
+      "sha256": "b36b50c2d21ea2dd3b694e6f18ebe5f93a779b71788a1f13d614eda0783810d4",
+      "line_endings": "CRLF"
+    },
+    {
+      "file": "raw/25-display-ap-type-all.txt",
+      "command": "display ap-type all (paginated to completion)",
+      "bytes": 6957,
+      "sha256": "ec149942dc0bcf9ba66c65562b0bd55a3ea9551bd018865a59f0d9f8240f5a35",
+      "line_endings": "CRLF"
+    },
+    {
+      "file": "raw/26-display-ap-type-all-no-more-error.txt",
+      "command": "display ap-type all | no-more (unsupported pipe parameter)",
+      "bytes": 135,
+      "sha256": "f798b55ee31a9d99bbc34e35690dd89ac173fa430de76137263d6f932477bd11",
+      "line_endings": "CRLF"
+    },
+    {
+      "file": "raw/27-display-vlan-1.txt",
+      "command": "display vlan 1 (paginated to completion)",
+      "bytes": 1681,
+      "sha256": "af890a7a8904f2bb2e8414664df122074e948e5c4d7c0a1817d6100cb3de4407",
+      "line_endings": "CRLF"
+    },
+    {
+      "file": "raw/28-display-vlan-2-not-found.txt",
+      "command": "display vlan 2 (VLAN does not exist)",
+      "bytes": 73,
+      "sha256": "1e3184e13c3c68d21b9c06950fd20422070d69bedffc89434aaf77e389e5d956",
+      "line_endings": "CRLF"
+    },
+    {
+      "file": "raw/29-display-ip-pool-name-test-not-found.txt",
+      "command": "display ip pool name test (pool does not exist)",
+      "bytes": 80,
+      "sha256": "b37a96b495637e5594c3f878b34179fc27dce5b85ad9058114751625d8adc60b",
+      "line_endings": "CRLF"
+    },
+    {
+      "file": "raw/30-display-ip-pool-help.txt",
+      "command": "display ip pool ? (help)",
+      "bytes": 189,
+      "sha256": "0c270f0a71310f6edeafc2349fb43370c26e87de8ee3e97c78b5cd89159bb014",
+      "line_endings": "CRLF"
+    },
+    {
+      "file": "raw/31-display-ssid-profile-no-arg-error.txt",
+      "command": "display ssid-profile (missing required argument)",
+      "bytes": 126,
+      "sha256": "7c9e46e51f9829e55f011a9b18970dfd14af2a4d5594f4f04e9cad5a529e6068",
+      "line_endings": "CRLF"
+    },
+    {
+      "file": "raw/32-display-vap-profile-no-arg-error.txt",
+      "command": "display vap-profile (missing required argument)",
+      "bytes": 124,
+      "sha256": "2c6db9b7820e0337442e9a75f68ec39a3dd3f30d04b290e657a7d081623a4350",
+      "line_endings": "CRLF"
+    },
+    {
+      "file": "raw/33-display-security-profile-no-arg-error.txt",
+      "command": "display security-profile (missing required argument)",
+      "bytes": 134,
+      "sha256": "f630240ef77598e29194d34f1143663767ce500a22592f70857415818b2df26f",
+      "line_endings": "CRLF"
+    },
+    {
+      "file": "raw/34-display-ap-help.txt",
+      "command": "display ap ? (help)",
+      "bytes": 1656,
+      "sha256": "e2fc8b5feafb43e05d06d3279c35cac5381cf139d63fba8e818ac8c06c131eee",
+      "line_endings": "CRLF"
+    },
+    {
+      "file": "raw/35-display-radio-help.txt",
+      "command": "display radio ? (help; followed by bare display radio error)",
+      "bytes": 214,
+      "sha256": "18e8c06caf1fba9214a53abe8b46bce139c80781676f58918eb0f636ea55b557",
+      "line_endings": "CRLF"
+    },
+    {
+      "file": "raw/36-display-port-vlan-help.txt",
+      "command": "display port vlan ? (help)",
+      "bytes": 306,
+      "sha256": "ed38067cf65359a843a2083b60aa282887d5c75a14b6fe80f4cf79936449dbc9",
+      "line_endings": "CRLF"
+    },
+    {
+      "file": "raw/37-display-ap-by-state-help.txt",
+      "command": "display ap by-state ? (help; followed by bare display ap by-state error)",
+      "bytes": 626,
+      "sha256": "9770b80dc39ff7b90c08cf3fcd0f53c36f4e2437b6eb0f0012fb4dd3dacc8f5a",
+      "line_endings": "CRLF"
+    },
+    {
+      "file": "raw/38-display-ap-online-fail-record-help.txt",
+      "command": "display ap online-fail-record ? (help; followed by bare command error)",
+      "bytes": 207,
+      "sha256": "843e52fd46cdc52c608c60d267a51ba4f8e0cbe8a67dd39dc7ab53a7e2dc6aaa",
+      "line_endings": "CRLF"
+    },
+    {
+      "file": "raw/39-display-vap-profile-help.txt",
+      "command": "display vap-profile ? (help; followed by bare command error)",
+      "bytes": 180,
+      "sha256": "59bb6e0378161cb45389e62da9764f03125a86d14c2f919f385ff4dc5b98fc97",
+      "line_endings": "CRLF"
+    },
+    {
+      "file": "raw/40-display-ssid-profile-help.txt",
+      "command": "display ssid-profile ? (help; followed by bare command error)",
+      "bytes": 183,
+      "sha256": "cab1918bd92dbf327c0495b4b21069f96f420af8533d9478b6fe43b51619b599",
+      "line_endings": "CRLF"
+    },
+    {
+      "file": "raw/41-display-security-profile-help.txt",
+      "command": "display security-profile ? (help; followed by bare command error)",
+      "bytes": 195,
+      "sha256": "d72a8e2288fbabc4dca3e62bc64259e90c145665a806054be8172232e525f608",
+      "line_endings": "CRLF"
+    },
+    {
+      "file": "raw/42-display-ap-group-help.txt",
+      "command": "display ap-group ? (help; followed by bare command error)",
+      "bytes": 171,
+      "sha256": "d19e832382647244012934ddacb33ca9177c4e2e21afca59f7a8fdbcf49c16bd",
+      "line_endings": "CRLF"
+    },
+    {
+      "file": "raw/43-display-ap-type-help.txt",
+      "command": "display ap-type ? (help; followed by bare command error)",
+      "bytes": 249,
+      "sha256": "959a88e6614ec53576a213ee877c4a9ec19ba8ddd9643744a150d3db4f3db91a",
+      "line_endings": "CRLF"
+    },
+    {
+      "file": "raw/44-display-station-help.txt",
+      "command": "display station ? (help; followed by bare command error)",
+      "bytes": 893,
+      "sha256": "00a0b9a2cacdedf153ab3f6d4c25443fb26d7190848e6f73b2dc451c903ac2d8",
+      "line_endings": "CRLF"
+    },
+    {
+      "file": "raw/45-display-vap-help.txt",
+      "command": "display vap ? (help; followed by bare command error)",
+      "bytes": 322,
+      "sha256": "055c1f49d3d2d14e9283c071d992d457da7c2c9f8752187083bc69bea972af66",
+      "line_endings": "CRLF"
+    },
+    {
+      "file": "raw/46-display-layer2-unsupported.txt",
+      "command": "display layer2 (Unrecognized command on AC6508)",
+      "bytes": 109,
+      "sha256": "a55a3223574a2d8c348ec2f03be5da301a75a3efdfd14a4b8ee37504602fadab",
+      "line_endings": "CRLF"
+    },
+    {
+      "file": "raw/47-display-clock.txt",
+      "command": "display clock",
+      "bytes": 109,
+      "sha256": "76bb7d9fe49b791432cf81a4e7045974a71cb2148611d20512c3d514e882d77b",
+      "line_endings": "CRLF"
+    },
+    {
+      "file": "raw/48-display-stp-brief.txt",
+      "command": "display stp brief",
+      "bytes": 108,
+      "sha256": "39caea60c54ade4a88876a27a2aebdbce7b95afaf0a1887faeac25e7b5dc3330",
+      "line_endings": "CRLF"
+    },
+    {
+      "file": "raw/49-display-ap-group-name-test-not-found.txt",
+      "command": "display ap-group name test (AP group does not exist)",
+      "bytes": 84,
+      "sha256": "2960ce054a4330d358fe43bd9dbb5d8cfde0fd3888fda536b3aa4e2e4f1098b9",
+      "line_endings": "CRLF"
+    },
+    {
+      "file": "raw/50-display-vap-profile-name-test-not-found.txt",
+      "command": "display vap-profile name test (VAP profile does not exist)",
+      "bytes": 90,
+      "sha256": "282ee86b0ee058c7d0a4f8cfe8b284ec3dcd3258f4d102690555121a33243a72",
+      "line_endings": "CRLF"
+    },
+    {
+      "file": "raw/51-display-ssid-profile-name-test-not-found.txt",
+      "command": "display ssid-profile name test (SSID profile does not exist)",
+      "bytes": 92,
+      "sha256": "a1f7725eb9da16c59bc319aebd41f533826e81f28c211ae5638b040bc18e495b",
+      "line_endings": "CRLF"
+    },
+    {
+      "file": "raw/52-display-security-profile-name-test-not-found.txt",
+      "command": "display security-profile name test (security profile does not exist)",
+      "bytes": 100,
+      "sha256": "7234c0d27eeb3593d80ccb52f93c02cc5aca136e36fbe7c7b47a6ac50a5d721c",
+      "line_endings": "CRLF"
+    }
+  ]
+}

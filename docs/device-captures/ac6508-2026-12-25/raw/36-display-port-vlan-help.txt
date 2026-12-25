@@ -1,0 +1,8 @@
+<AC6508>  display port vlan ?
+  Ethernet          Ethernet interface
+  GigabitEthernet   GigabitEthernet interface
+  XGigabitEthernet  XGigabitEthernet interface
+  active            Active items
+  |                 Matching output
+  <cr>              Please press ENTER to execute command
+<AC6508>

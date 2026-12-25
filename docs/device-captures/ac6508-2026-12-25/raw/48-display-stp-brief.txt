@@ -1,0 +1,3 @@
+<AC6508>  display stp brief
+ MSTID   Port                        Role  STP State     Protection
+<AC6508>

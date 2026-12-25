@@ -1,0 +1,3 @@
+<AC6508>      display vlan 2
+Error: The VLAN does not exist.
+<AC6508>

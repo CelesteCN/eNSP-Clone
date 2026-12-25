@@ -1,0 +1,4 @@
+<AC6508>  display layer2
+                  ^
+Error: Unrecognized command found at '^' position.
+<AC6508>

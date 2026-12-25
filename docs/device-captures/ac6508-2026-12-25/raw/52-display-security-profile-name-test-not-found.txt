@@ -1,0 +1,3 @@
+<AC6508>  display security-profile name test
+Info: The security profile does not exist.
+<AC6508>

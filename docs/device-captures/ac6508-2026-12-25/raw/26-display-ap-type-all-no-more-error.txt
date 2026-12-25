@@ -1,0 +1,4 @@
+<AC6508>  display ap-type all | no-more
+                              ^
+Error: Too many parameters found at '^' position.
+<AC6508>

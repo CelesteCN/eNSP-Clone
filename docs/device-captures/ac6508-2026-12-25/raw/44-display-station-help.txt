@@ -1,0 +1,26 @@
+<AC6508> display station ?
+  all                 All
+  ap-group            AP group
+  ap-id               AP ID
+  ap-name             AP name
+  assoc-info          Associate information
+  dynamic-blacklist   Dynamic blacklist
+  navi-ac-id          AC ID
+  neighbor            Neighbor
+  offline-record      Offline record
+  online-fail-record  Online fail record
+  online-track        Online-track
+  roam-statistics     Roam-statistics
+  roam-track          Roam track
+  ssid                SSID
+  sta-mac             STA MAC
+  statistics          Statistics
+  steer-history       Station Steer History
+  steer-info          Station steer info
+  steer-statistics    Station Steer statistics
+  unsteerable         Unsteerable
+  vlan                Virtual LAN
+<AC6508>display station
+                        ^
+Error: Incomplete command found at '^' position.
+<AC6508>

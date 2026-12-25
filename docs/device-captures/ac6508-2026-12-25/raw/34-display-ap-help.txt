@@ -1,0 +1,47 @@
+<AC6508>  display ap ?
+  INTEGER<0-8191>      AP ID
+  all                  All
+  ap-group             AP group
+  around-ssid-list     Around SSID list
+  asyn-message         Async message
+  blacklist            Blacklist
+  branch-group         Branch group
+  by-ssid              By SSID
+  by-state             By state
+  config-info          Config information
+  configurable         Configurable
+  coordinate           Coordinate
+  elabel               Electronic label
+  fan                  Fan
+  file                 AP file
+  global               Global
+  ip-version-conflict  IP version conflict
+  led                  Led
+  lldp                 LLDP protocol
+  neighbor             Neighbor
+  offline-record       Offline record
+  online-fail-record   AP online fail record
+  optical-info         Optical module information
+  performance          AP performance
+  pki                  PKI
+  port                 AP Wired-port
+  port-auth-state      Authentication Status
+  power                Power
+  power-workmode       Power work mode
+  provision            Provision AP
+  radio-environment    Radio environment
+  radio-mode           Radio mode
+  run-info             Run information
+  service-config       Service config
+  sta-signal           STA signal
+  statistics           Statistics
+  traffic              Traffic
+  unauthorized         Unauthorized
+  uncontrol            Uncontrol
+  update               AP update
+  username             Username
+  version              By version
+  wait                 Wait
+  whitelist            Whitelist
+  wired-port           AP Wired-port
+<AC6508>
